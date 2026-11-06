@@ -5,6 +5,7 @@ import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
 import type { CompanyDto } from '../dto/company.dto.js';
 import { toCompanyDto } from '../dto/company.mapper.js';
+import type { RecordRegistrationFeeDto } from '../dto/record-registration-fee.dto.js';
 
 @Injectable()
 export class CompanyRegistrationFeeService {
@@ -14,13 +15,14 @@ export class CompanyRegistrationFeeService {
   ) {}
 
   /**
-   * Records that the company paid its one-time registration fee at the office. Marks the
+   * Records that the company paid its one-time registration fee (cash, at the office). Marks the
    * company and adds the `REGISTRATION_FEE` platform-income entry in one transaction.
    * It can be recorded once: the conditional update is the lock against double entries.
    */
   async record(
     actor: AuditActor,
     companyId: string,
+    dto: RecordRegistrationFeeDto,
     ip?: string,
   ): Promise<CompanyDto> {
     return this.prisma.$transaction(async (tx) => {
@@ -46,7 +48,7 @@ export class CompanyRegistrationFeeService {
             entryType: 'REGISTRATION_FEE',
             companyId,
             amount: company.registrationFee,
-            memo: 'Registration fee',
+            memo: `Registration fee (${dto.method})${dto.reference ? `: ${dto.reference}` : ''}`,
             createdBy: actor.id,
           },
         });
@@ -61,6 +63,8 @@ export class CompanyRegistrationFeeService {
         after: {
           registrationFee: company.registrationFee,
           registrationFeePaidAt: paidAt.toISOString(),
+          method: dto.method,
+          reference: dto.reference ?? null,
         },
         ip,
       });

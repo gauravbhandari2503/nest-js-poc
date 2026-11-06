@@ -69,8 +69,8 @@ Command services receive the actor explicitly (`create(actor, dto)`), never read
 | Class | Kind | Responsibility | Called by |
 | --- | --- | --- | --- |
 | `PermissionsService` (in `rbac`, exposed to the guard through the `PERMISSIONS_LOOKUP` token) | Command (internal) | Load and cache (Redis, 60 s) a user's permissions; used by guards and `AdminMeQueries`. Theater scope is not loaded yet | Guards |
-| `StaffInvitationService` | Command | Create invitation + email token, accept invitation | A, Pub-auth |
-| `StaffService` | Command | Change role/theaters, deactivate | A |
+| `StaffInvitationService` | Command | Create, resend and accept invitations (the worker issues the email token) | A, Pub-auth |
+| `StaffManagementService` | Command | Change role, theaters and employee ID; deactivate and reactivate | A |
 | `AdminStaffQueries` | Query | List staff and invitations | A |
 | `MeQueries` | Query | The logged-in user: profile, company (staff), permission list for the portal | any |
 
@@ -255,10 +255,12 @@ Prefix `/v1/admin`. Guard: `@StaffOnly()`. Tenant = `companyId` from the token; 
 | POST | `/shows/{id}/cancellation` | `admin-shows.controller` | `ShowCancellationService.cancel` | `show.cancel` |
 | GET | `/food-items` | `admin-food.controller` | `AdminFoodQueries` | `food.read` |
 | POST/PATCH/DELETE | `/food-items`, `/{id}` | `admin-food.controller` | `FoodItemService` | `food.manage` |
-| GET | `/staff` | `admin-staff.controller` | `AdminStaffQueries` | `staff.read` |
-| PATCH/DELETE | `/staff/{id}` | `admin-staff.controller` | `StaffService` | `staff.manage` |
-| GET | `/staff-invitations` | `admin-staff.controller` | `AdminStaffQueries` | `staff.read` |
-| POST | `/staff-invitations` | `admin-staff.controller` | `StaffInvitationService.invite` | `staff.manage` |
+| GET | `/staff`, `/staff/roles` | `admin-staff.controller` | `AdminStaffQueries` | `staff.read` |
+| PATCH/DELETE | `/staff/{id}` | `admin-staff.controller` | `StaffManagementService.update` / `deactivate` | `staff.manage` |
+| POST | `/staff/{id}/reactivation` | `admin-staff.controller` | `StaffManagementService.reactivate` | `staff.manage` |
+| GET | `/staff-invitations` | `admin-staff-invitations.controller` | `AdminStaffQueries` | `staff.read` |
+| POST | `/staff-invitations` | `admin-staff-invitations.controller` | `StaffInvitationService.invite` | `staff.manage` |
+| POST | `/staff-invitations/{id}/resend` | `admin-staff-invitations.controller` | `StaffInvitationService.resend` | `staff.manage` |
 | GET | `/bookings`, `/bookings/{id}` | `admin-bookings.controller` | `AdminBookingQueries` | `booking.read` |
 | POST | `/tickets/verify` | `admin-tickets.controller` | `TicketVerificationService.verify` | `ticket.verify` |
 | GET | `/refund-requests` | `admin-refund-requests.controller` | `AdminRefundQueries.list` | `refund.review` |
@@ -298,7 +300,7 @@ Note: `POST /support-tickets` takes a `type` (`MAINTENANCE` or `PLATFORM_REQUEST
 | POST | `/login`, `/refresh`, `/logout` | `auth.controller` | `AuthService` |
 | POST | `/password/setup`, `/forgot`, `/reset` | `password.controller` | `PasswordService` |
 | POST | `/password/change` | `auth.controller` | `AuthService.changePassword` |
-| POST | `/invitations/{token}/accept` | `invitations.controller` | `StaffInvitationService.accept` |
+| POST | `/invitations/{token}/accept` | `auth-invitations.controller` | `StaffInvitationService.accept` |
 
 ### Platform (`/v1/platform`, super admin)
 

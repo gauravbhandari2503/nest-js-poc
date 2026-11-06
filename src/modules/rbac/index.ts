@@ -5,3 +5,4 @@ export {
   EMPLOYEE_ID_PATTERN,
   resolveEmployeeId,
 } from './domain/employee-id.js';
+export { RbacJobsModule } from './rbac-jobs.module.js';

@@ -21,6 +21,7 @@ import type {
 } from '../dto/company.dto.js';
 import { ListCompaniesQueryDto } from '../dto/list-companies-query.dto.js';
 import { OnboardCompanyDto } from '../dto/onboard-company.dto.js';
+import { RecordRegistrationFeeDto } from '../dto/record-registration-fee.dto.js';
 import { UpdateCompanyDto } from '../dto/update-company.dto.js';
 import { PlatformCompanyQueries } from '../queries/platform-company.queries.js';
 import { CompanyOwnerInvitationService } from '../services/company-owner-invitation.service.js';
@@ -72,15 +73,16 @@ export class PlatformCompaniesController {
     return this.rates.update(actorOf(user), id, dto, ip);
   }
 
-  /** Records that the registration fee was paid at the office (once per company). */
+  /** Records that the registration fee was paid (cash for now; once per company). */
   @Post(':id/registration-fee')
   @HttpCode(200)
   recordRegistrationFee(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', uuidParam) id: string,
+    @Body() dto: RecordRegistrationFeeDto,
     @Ip() ip: string,
   ): Promise<CompanyDto> {
-    return this.registrationFee.record(actorOf(user), id, ip);
+    return this.registrationFee.record(actorOf(user), id, dto, ip);
   }
 
   /** Sends the owner a new "set your password" email; the old link stops working. */

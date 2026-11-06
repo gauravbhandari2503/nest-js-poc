@@ -202,7 +202,8 @@ Seeded system roles: `COMPANY_OWNER` (all company-level permissions), `MAINTENAN
 | `email` | citext | |
 | `role_id` | uuid FK | |
 | `theater_ids` | uuid[] | Applied to `staff_theaters` on acceptance |
-| `token_hash` | text U | SHA-256 of the emailed token; raw token never stored |
+| `employee_id` | text null | The company's staff number for the hire; null means `bmt_<user id>` on acceptance |
+| `token_hash` | text U null | Keyed hash of the emailed token; raw token never stored. Null until the worker sends the email; a resend replaces it |
 | `expires_at` / `accepted_at` / `invited_by` | | |
 
 **`auth_tokens`** — one-time tokens for password setup (new company owner) and reset. `id`, `user_id`, `purpose` (`SET_PASSWORD`, `RESET_PASSWORD`), `token_hash` U, `expires_at`, `used_at`.

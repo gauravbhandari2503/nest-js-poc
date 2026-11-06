@@ -44,7 +44,8 @@ Layer order matters: a module may import only modules in lower layers (identity/
 
 - **Slice 1 done: company onboarding.** `POST /v1/platform/companies` (module `companies`), the audit log writer (`AuditService.record(tx, …)` in module `audit`), and the owner's "set your password" email through the outbox (handler in `identity/jobs`, run by the worker). `company_staff.employee_id` is new: unique per company, default `bmt_<user id>` (rule in `rbac/domain/employee-id.ts`). Covered by `test/companies/onboarding.e2e-spec.ts`, which goes from onboarding to the owner logging in.
 - **Slice 2 done: company reads and platform admin.** `GET /v1/platform/companies` (keyset paged, status and name filters) and `/{id}`; `PATCH` for commission rates and suspend/activate; `POST /{id}/registration-fee` (marks the company paid and writes the `REGISTRATION_FEE` ledger entry directly, until the ledger module of milestone 8 owns that write); `GET /v1/platform/audit-logs` (module `audit`); `PATCH /v1/admin/company` (policies, `company.manage`; the company itself is in `GET /v1/auth/me`). Covered by `test/companies/platform-companies.e2e-spec.ts` and `admin-company.e2e-spec.ts`.
-- Next: slice 3 (staff invitations and management).
+- **Slice 3 done: staff invitations and management** (module `rbac`). `POST/GET /v1/admin/staff-invitations`, `POST …/{id}/resend`, `POST /v1/auth/invitations/{token}/accept`, `GET /v1/admin/staff` and `/staff/roles`, `PATCH`/`DELETE /staff/{id}` and `POST /staff/{id}/reactivation`. The invitation email goes through the outbox (`rbac/jobs`, run by the worker); the link token is issued by the worker. Role, theater and deactivation changes evict the permission cache. Covered by `test/staff/staff.e2e-spec.ts`, including cross-company 404s.
+- **Module 2 is complete.** Next: module 3 (catalog + venues).
 
 ## Why this order
 

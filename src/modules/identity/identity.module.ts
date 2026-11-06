@@ -11,6 +11,6 @@ import { TokenService } from './services/token.service.js';
   imports: [IdentityTokensModule],
   controllers: [AuthController, AuthPasswordController],
   providers: [AuthService, PasswordService, PasswordHasher, TokenService],
-  exports: [PasswordService, PasswordHasher],
+  exports: [PasswordService, PasswordHasher, TokenService],
 })
 export class IdentityModule {}

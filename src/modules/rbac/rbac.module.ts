@@ -1,9 +1,17 @@
 import { Global, Module } from '@nestjs/common';
 import { PERMISSIONS_LOOKUP } from '../../common/auth/permissions-lookup.js';
+import { AuditModule } from '../audit/index.js';
+import { IdentityModule } from '../identity/index.js';
+import { AdminStaffController } from './controllers/admin-staff.controller.js';
+import { AdminStaffInvitationsController } from './controllers/admin-staff-invitations.controller.js';
+import { AuthInvitationsController } from './controllers/auth-invitations.controller.js';
 import { AuthMeController } from './controllers/auth-me.controller.js';
+import { AdminStaffQueries } from './queries/admin-staff.queries.js';
 import { MeQueries } from './queries/me.queries.js';
 import { PermissionsSyncService } from './services/permissions-sync.service.js';
 import { PermissionsService } from './services/permissions.service.js';
+import { StaffInvitationService } from './services/staff-invitation.service.js';
+import { StaffManagementService } from './services/staff-management.service.js';
 
 /**
  * Global so the app-wide `PermissionsGuard` can resolve `PERMISSIONS_LOOKUP`, and so any
@@ -11,9 +19,18 @@ import { PermissionsService } from './services/permissions.service.js';
  */
 @Global()
 @Module({
-  controllers: [AuthMeController],
+  imports: [AuditModule, IdentityModule],
+  controllers: [
+    AuthMeController,
+    AuthInvitationsController,
+    AdminStaffController,
+    AdminStaffInvitationsController,
+  ],
   providers: [
     MeQueries,
+    AdminStaffQueries,
+    StaffInvitationService,
+    StaffManagementService,
     PermissionsService,
     PermissionsSyncService,
     { provide: PERMISSIONS_LOOKUP, useExisting: PermissionsService },

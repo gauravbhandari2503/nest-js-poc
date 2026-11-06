@@ -232,7 +232,10 @@ describe('platform companies and audit log (HTTP)', () => {
       });
       const url = `/v1/platform/companies/${company.id}/registration-fee`;
 
-      const res = await asAdmin.post(url).expect(200);
+      const res = await asAdmin
+        .post(url)
+        .send({ method: 'CASH', reference: 'RCPT-42' })
+        .expect(200);
       expect(res.body.data.registrationFeePaidAt).not.toBeNull();
 
       const entries = await prisma.ledgerEntry.findMany({
@@ -244,6 +247,7 @@ describe('platform companies and audit log (HTTP)', () => {
         entryType: 'REGISTRATION_FEE',
         amount: 500_000,
         createdBy: admin.id,
+        memo: 'Registration fee (CASH): RCPT-42',
       });
       expect(
         await auditRows(company.id, 'company.registration_fee_recorded'),
@@ -264,6 +268,15 @@ describe('platform companies and audit log (HTTP)', () => {
       expect(
         await prisma.ledgerEntry.count({ where: { companyId: company.id } }),
       ).toBe(0);
+    });
+
+    it('refuses a payment method that is not supported yet', async () => {
+      const company = await makeCompany(`Card ${uid()}`);
+      const res = await asAdmin
+        .post(`/v1/platform/companies/${company.id}/registration-fee`)
+        .send({ method: 'ONLINE' })
+        .expect(422);
+      expect(res.body.code).toBe('VALIDATION_FAILED');
     });
 
     it('answers 404 for an unknown company', async () => {

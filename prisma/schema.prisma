@@ -321,7 +321,10 @@ model StaffInvitation {
   roleId     String    @map("role_id") @db.Uuid
   role       Role      @relation(fields: [roleId], references: [id])
   theaterIds String[]  @map("theater_ids") @db.Uuid
-  tokenHash  String    @unique @map("token_hash")
+  /// The company's staff number for the hire; null means `bmt_<user id>` on acceptance.
+  employeeId String?   @map("employee_id")
+  /// Null until the worker sends the email (it issues the token); a resend replaces it.
+  tokenHash  String?   @unique @map("token_hash")
   expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
   acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(3)
   invitedBy  String    @map("invited_by") @db.Uuid
