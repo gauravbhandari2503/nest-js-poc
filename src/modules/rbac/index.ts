@@ -6,3 +6,5 @@ export {
   resolveEmployeeId,
 } from './domain/employee-id.js';
 export { RbacJobsModule } from './rbac-jobs.module.js';
+export { TheaterScopeService } from './services/theater-scope.service.js';
+export { canAccessTheater, type TheaterScope } from './domain/theater-scope.js';

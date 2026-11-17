@@ -68,7 +68,8 @@ Command services receive the actor explicitly (`create(actor, dto)`), never read
 
 | Class | Kind | Responsibility | Called by |
 | --- | --- | --- | --- |
-| `PermissionsService` (in `rbac`, exposed to the guard through the `PERMISSIONS_LOOKUP` token) | Command (internal) | Load and cache (Redis, 60 s) a user's permissions; used by guards and `AdminMeQueries`. Theater scope is not loaded yet | Guards |
+| `TheaterScopeService` (in `rbac`) | Query (internal) | Which theaters a caller may act on: all (owner, super admin) or the assigned ones; applied in every theater-bound query and command | Venue and later modules |
+| `PermissionsService` (in `rbac`, exposed to the guard through the `PERMISSIONS_LOOKUP` token) | Command (internal) | Load and cache (Redis, 60 s) a user's permissions; used by guards and `AdminMeQueries`. Theater scope comes from `TheaterScopeService` | Guards |
 | `StaffInvitationService` | Command | Create, resend and accept invitations (the worker issues the email token) | A, Pub-auth |
 | `StaffManagementService` | Command | Change role, theaters and employee ID; deactivate and reactivate | A |
 | `AdminStaffQueries` | Query | List staff and invitations | A |

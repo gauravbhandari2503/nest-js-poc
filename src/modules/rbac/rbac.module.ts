@@ -10,6 +10,7 @@ import { AdminStaffQueries } from './queries/admin-staff.queries.js';
 import { MeQueries } from './queries/me.queries.js';
 import { PermissionsSyncService } from './services/permissions-sync.service.js';
 import { PermissionsService } from './services/permissions.service.js';
+import { TheaterScopeService } from './services/theater-scope.service.js';
 import { StaffInvitationService } from './services/staff-invitation.service.js';
 import { StaffManagementService } from './services/staff-management.service.js';
 
@@ -31,10 +32,11 @@ import { StaffManagementService } from './services/staff-management.service.js';
     AdminStaffQueries,
     StaffInvitationService,
     StaffManagementService,
+    TheaterScopeService,
     PermissionsService,
     PermissionsSyncService,
     { provide: PERMISSIONS_LOOKUP, useExisting: PermissionsService },
   ],
-  exports: [PermissionsService, PERMISSIONS_LOOKUP],
+  exports: [PermissionsService, TheaterScopeService, PERMISSIONS_LOOKUP],
 })
 export class RbacModule {}

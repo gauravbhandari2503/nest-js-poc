@@ -11,8 +11,10 @@ import { JwtModule } from '@nestjs/jwt';
 import { JwtAuthGuard } from './common/auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from './common/auth/guards/permissions.guard.js';
 import { TenantContextGuard } from './common/tenancy/tenant-context.guard.js';
+import { CatalogModule } from './modules/catalog/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { VenuesModule } from './modules/venues/index.js';
 import { RbacModule } from './modules/rbac/index.js';
 import type { Env } from './config/env.validation.js';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
@@ -62,6 +64,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     IdentityModule,
     RbacModule,
     CompaniesModule,
+    CatalogModule,
+    VenuesModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
