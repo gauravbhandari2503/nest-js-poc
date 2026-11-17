@@ -96,11 +96,13 @@ A customer can hold up to 10 seats for one show for 10 minutes while paying; a s
 Memberships are sold per company: a membership bought from Company A gives discounts only at Company A's theaters.
 
 - The super admin creates membership plans (name, duration, discount, benefits, suggested price)
-- A company opts in or out of plans, at registration and later; when opting in, it sets its own price
+- A company opts in to plans, at registration and later; when opting in, it sets its own price
+- Opting in is a commitment: a company cannot leave a plan on its own. It sends an opt-out request to the super admin, and the plan ends only when the super admin approves it (a company may opt in again later)
+- While opted in, the owner can switch a plan on or off for the whole company: off stops new sales, and existing members keep their benefits
 - A customer can hold memberships with several companies at once
 - At booking, the discount applies only if the customer has an active membership with the theater's company; elsewhere they pay full price
 - The company absorbs the discount; the platform's ticket commission is calculated on the price after discount
-- If a company opts out, existing members keep their benefits until expiry; no new memberships are sold
+- When an opt-out is approved, or the owner switches a plan off, existing members keep their benefits until expiry; no new memberships are sold
 
 **Membership payment, example:** a customer buys Company A's plan for ₹1,000. The platform collects ₹1,000, keeps its membership commission (10% = ₹100 in this example; the rate is set per company) and owes Company A ₹900, paid in the next settlement.
 

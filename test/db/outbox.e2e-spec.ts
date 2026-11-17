@@ -173,6 +173,72 @@ describe('outbox', () => {
     expect(new Set(seen).size).toBe(30);
   });
 
+  it('a handler slower than a database transaction would allow still runs exactly once', async () => {
+    // Regression: handlers used to run inside one interactive transaction, which Prisma
+    // cancels after 5 s. The side effect (an email) had happened, the "processed" mark
+    // rolled back, and the event was delivered again.
+    const type = `test.${uid()}.slow`;
+    await prisma.$transaction((tx) =>
+      outbox.add(tx, { type, aggregateId: 'x', data: {} }),
+    );
+    const handle = vi.fn(
+      () => new Promise<void>((resolve) => setTimeout(resolve, 5500)),
+    );
+    const dispatcher = dispatcherWith(type, handle);
+
+    expect(await dispatcher.dispatchBatch()).toBe(1);
+    await dispatcher.dispatchBatch();
+
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect((await rowOf(type)).processedAt).not.toBeNull();
+  }, 20_000);
+
+  it('a row being handled is leased: another dispatcher does not take it meanwhile', async () => {
+    const type = `test.${uid()}.leased`;
+    await prisma.$transaction((tx) =>
+      outbox.add(tx, { type, aggregateId: 'x', data: {} }),
+    );
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const handle = vi.fn(async () => {
+      await started;
+    });
+    const first = dispatcherWith(type, handle).dispatchBatch();
+    // Wait until the first dispatcher has claimed the row.
+    await vi.waitFor(() => expect(handle).toHaveBeenCalledTimes(1));
+
+    expect(await dispatcherWith(type, handle).dispatchBatch()).toBe(0);
+    expect(handle).toHaveBeenCalledTimes(1);
+
+    release();
+    expect(await first).toBe(1);
+  });
+
+  it("delivers a row again once a crashed worker's lease has run out", async () => {
+    const type = `test.${uid()}.crashed`;
+    await prisma.$transaction((tx) =>
+      outbox.add(tx, { type, aggregateId: 'x', data: {} }),
+    );
+    // A worker claimed it (lease in the future) and died before marking it done.
+    await prisma.outboxEvent.updateMany({
+      where: { type },
+      data: { availableAt: new Date(Date.now() + 60_000) },
+    });
+    const handle = vi.fn(async () => {});
+    const dispatcher = dispatcherWith(type, handle);
+    await dispatcher.dispatchBatch();
+    expect(handle).not.toHaveBeenCalled();
+
+    await prisma.outboxEvent.updateMany({
+      where: { type },
+      data: { availableAt: new Date(Date.now() - 1000) },
+    });
+    await dispatcher.dispatchBatch();
+    expect(handle).toHaveBeenCalledTimes(1);
+  });
+
   it('matches prefix patterns', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = {

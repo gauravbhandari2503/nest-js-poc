@@ -14,6 +14,9 @@ import { TenantContextGuard } from './common/tenancy/tenant-context.guard.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { MembershipsModule } from './modules/memberships/index.js';
+import { PricingModule } from './modules/pricing/index.js';
+import { ShowsModule } from './modules/shows/index.js';
 import { VenuesModule } from './modules/venues/index.js';
 import { RbacModule } from './modules/rbac/index.js';
 import type { Env } from './config/env.validation.js';
@@ -66,6 +69,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CompaniesModule,
     CatalogModule,
     VenuesModule,
+    PricingModule,
+    ShowsModule,
+    MembershipsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

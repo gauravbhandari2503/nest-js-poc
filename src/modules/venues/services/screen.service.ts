@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
+import {
+  UPCOMING_SHOWS_LOOKUP,
+  type UpcomingShowsLookup,
+} from '../../../common/utils/upcoming-shows/upcoming-shows-lookup.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
@@ -28,6 +32,8 @@ export class ScreenService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scopes: TheaterScopeService,
+    @Inject(UPCOMING_SHOWS_LOOKUP)
+    private readonly shows: UpcomingShowsLookup,
   ) {}
 
   async create(
@@ -102,7 +108,7 @@ export class ScreenService {
 
   /**
    * Takes the screen out of use (soft delete: past shows and bookings keep pointing at
-   * it). Module 4 adds the rule that a screen with upcoming shows cannot be removed.
+   * it). Refused while the screen has shows that have not finished.
    */
   async remove(
     actor: AuditActor,
@@ -113,6 +119,12 @@ export class ScreenService {
     const scope = await this.scopes.forActor(actor, companyId);
     await this.prisma.$transaction(async (tx) => {
       const screen = await findScreenInScope(tx, companyId, id, scope);
+      if (await this.shows.hasUpcoming({ screenId: id }, tx)) {
+        throw new DomainError(
+          ErrorCode.InvalidStateTransition,
+          'This screen has upcoming shows. Cancel them or wait until they finish first',
+        );
+      }
       await tx.screen.update({
         where: { id },
         data: { deletedAt: new Date() },

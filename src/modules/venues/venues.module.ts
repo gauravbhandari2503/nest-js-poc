@@ -9,6 +9,7 @@ import { ScreenService } from './services/screen.service.js';
 import { SeatCategoryService } from './services/seat-category.service.js';
 import { SeatLayoutService } from './services/seat-layout.service.js';
 import { TheaterService } from './services/theater.service.js';
+import { VenueLookupService } from './services/venue-lookup.service.js';
 
 @Module({
   imports: [AuditModule],
@@ -24,6 +25,8 @@ import { TheaterService } from './services/theater.service.js';
     SeatLayoutService,
     AdminVenueQueries,
     AdminScreenQueries,
+    VenueLookupService,
   ],
+  exports: [VenueLookupService],
 })
 export class VenuesModule {}

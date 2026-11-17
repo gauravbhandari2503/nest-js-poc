@@ -5,6 +5,7 @@ import { PlatformCitiesController } from './controllers/platform-cities.controll
 import { PlatformMoviesController } from './controllers/platform-movies.controller.js';
 import { AdminCatalogQueries } from './queries/admin-catalog.queries.js';
 import { PlatformCatalogQueries } from './queries/platform-catalog.queries.js';
+import { CatalogLookupService } from './services/catalog-lookup.service.js';
 import { CityService } from './services/city.service.js';
 import { MovieService } from './services/movie.service.js';
 
@@ -20,6 +21,8 @@ import { MovieService } from './services/movie.service.js';
     MovieService,
     PlatformCatalogQueries,
     AdminCatalogQueries,
+    CatalogLookupService,
   ],
+  exports: [CatalogLookupService],
 })
 export class CatalogModule {}

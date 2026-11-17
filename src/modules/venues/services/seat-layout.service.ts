@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
+import {
+  UPCOMING_SHOWS_LOOKUP,
+  type UpcomingShowsLookup,
+} from '../../../common/utils/upcoming-shows/upcoming-shows-lookup.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
 import { TheaterScopeService } from '../../rbac/index.js';
@@ -22,13 +26,16 @@ export class SeatLayoutService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scopes: TheaterScopeService,
+    @Inject(UPCOMING_SHOWS_LOOKUP)
+    private readonly shows: UpcomingShowsLookup,
   ) {}
 
   /**
    * Replaces a screen's whole seat layout. A seat keeps its id when its row and number
    * stay, so existing bookings and prices still point at it. A seat that left the layout
    * is deleted, or only switched off when a booking refers to it. Everything happens in
-   * one transaction, with the screen row locked so two edits cannot interleave.
+   * one transaction, with the screen row locked so two edits cannot interleave. Refused
+   * when it would give an upcoming show a seat category that show has no price for.
    */
   async replace(
     actor: AuditActor,
@@ -73,6 +80,21 @@ export class SeatLayoutService {
             ErrorCode.ValidationFailed,
             'Request validation failed',
             { errors: problems },
+          );
+        }
+
+        // A show needs a price for every category its screen sells. A layout that brings in
+        // a category an upcoming show has no price for would leave unsellable seats.
+        const unpriced = await this.shows.showsMissingPrice(
+          screenId,
+          categoryIds,
+          tx,
+        );
+        if (unpriced.length > 0) {
+          throw new DomainError(
+            ErrorCode.InvalidStateTransition,
+            'This layout uses a seat category that upcoming shows on this screen have no price for. Cancel those shows first',
+            { showIds: unpriced },
           );
         }
 

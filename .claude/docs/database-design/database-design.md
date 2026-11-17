@@ -383,7 +383,9 @@ No rows exist for unsold seats, so storage grows with sales, not with `shows × 
 
 **`membership_plans`** — platform templates: `id`, `name`, `duration_days`, `discount_bps`, `benefits` text, `suggested_price`, `is_active`.
 
-**`company_membership_offers`** — `id`, `company_id`, `plan_id`, `price`, `is_active`. U `(company_id, plan_id)`. Opting out sets `is_active = false`; existing `customer_memberships` are untouched.
+**`company_membership_offers`** — `id`, `company_id`, `plan_id`, `price`, `is_active`, `terminated_at`. U `(company_id, plan_id)` and `(company_id, id)`. `is_active` is the owner's on/off switch (off = no new sales). `terminated_at` is set only when the super admin approves an opt-out request; the company can opt in again later, which clears it. Existing `customer_memberships` are never touched.
+
+**`membership_opt_out_requests`** — `id`, `company_id`, `offer_id` (composite FK `(company_id, offer_id)` to the offer), `requested_by`, `reason`, `status` (`PENDING`, `APPROVED`, `REJECTED`), `decided_by`, `decided_at`, `decision_note`. A partial unique index allows one `PENDING` request per offer, and a CHECK keeps `decided_by`/`decided_at` set exactly when the request is decided.
 
 **`customer_memberships`**
 

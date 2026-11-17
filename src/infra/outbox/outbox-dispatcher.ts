@@ -21,6 +21,8 @@ interface ClaimedRow {
 
 export const OUTBOX_BATCH_SIZE = 50;
 const POLL_INTERVAL_MS = 1000;
+/** How long a claimed row is invisible to other workers; longer than any handler should take. */
+export const OUTBOX_LEASE_SECONDS = 120;
 const MAX_BACKOFF_SECONDS = 300;
 
 /** Retry delay: 2, 4, 8... seconds, capped at five minutes. */
@@ -70,48 +72,64 @@ export class OutboxDispatcher implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Claims up to `limit` due rows with `FOR UPDATE SKIP LOCKED`, so several workers can run
-   * side by side without taking the same row, then delivers them in order. Returns how many
-   * rows were processed successfully.
+   * Claims up to `limit` due rows, delivers them in order, and returns how many succeeded.
+   *
+   * No transaction spans the handlers: they send email and call gateways, and a database
+   * transaction held open across that work times out (Prisma's default is 5 s), rolls the
+   * "processed" mark back after the side effect already happened, and delivers the event
+   * twice. Instead a row is claimed with a short lease (`available_at` pushed forward), the
+   * handler runs freely, and a second short write marks the row done or schedules the
+   * retry. If this process dies in between, the lease runs out and the row is delivered
+   * again, so handlers must still be idempotent (at-least-once).
    */
   async dispatchBatch(limit = OUTBOX_BATCH_SIZE): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<ClaimedRow[]>`
-        SELECT id, type, aggregate_id, payload, attempts
+    const rows = await this.claim(limit);
+    let delivered = 0;
+    for (const row of rows) {
+      try {
+        await this.deliver(row);
+        await this.prisma.outboxEvent.update({
+          where: { id: row.id },
+          data: { processedAt: new Date() },
+        });
+        delivered += 1;
+      } catch (error) {
+        const attempts = row.attempts + 1;
+        this.logger.warn(
+          { err: error, eventId: row.id, type: row.type, attempts },
+          'Outbox handler failed, will retry',
+        );
+        await this.prisma.outboxEvent.update({
+          where: { id: row.id },
+          data: {
+            attempts,
+            availableAt: new Date(Date.now() + backoffSeconds(attempts) * 1000),
+          },
+        });
+      }
+    }
+    return delivered;
+  }
+
+  /**
+   * One atomic statement: pick due rows with `FOR UPDATE SKIP LOCKED` (so several workers
+   * never take the same row) and lease them. `RETURNING` has no order, so sort by id,
+   * which is time-ordered (UUIDv7).
+   */
+  private async claim(limit: number): Promise<ClaimedRow[]> {
+    const rows = await this.prisma.$queryRaw<ClaimedRow[]>`
+      UPDATE outbox_events
+      SET available_at = now() + (${OUTBOX_LEASE_SECONDS} * interval '1 second')
+      WHERE id IN (
+        SELECT id
         FROM outbox_events
         WHERE processed_at IS NULL AND available_at <= now()
         ORDER BY available_at, id
         LIMIT ${limit}
-        FOR UPDATE SKIP LOCKED`;
-
-      let delivered = 0;
-      for (const row of rows) {
-        try {
-          await this.deliver(row);
-          await tx.outboxEvent.update({
-            where: { id: row.id },
-            data: { processedAt: new Date() },
-          });
-          delivered += 1;
-        } catch (error) {
-          const attempts = row.attempts + 1;
-          this.logger.warn(
-            { err: error, eventId: row.id, type: row.type, attempts },
-            'Outbox handler failed, will retry',
-          );
-          await tx.outboxEvent.update({
-            where: { id: row.id },
-            data: {
-              attempts,
-              availableAt: new Date(
-                Date.now() + backoffSeconds(attempts) * 1000,
-              ),
-            },
-          });
-        }
-      }
-      return delivered;
-    });
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id, type, aggregate_id, payload, attempts`;
+    return rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
 
   private async deliver(row: ClaimedRow) {

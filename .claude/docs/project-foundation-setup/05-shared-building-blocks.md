@@ -50,10 +50,10 @@ await prisma.$transaction(async (tx) => {
 | --- | --- |
 | `OutboxService.add(tx, event)` | Inserts into `outbox_events`; stores the request's correlation id with it |
 | `OutboxHandlerRegistry` | Modules register handlers (`types: ['payment.succeeded']` or `['booking.*']`) |
-| `OutboxDispatcher` | **Worker process only**, polls every second. Claims due rows with `FOR UPDATE SKIP LOCKED`, calls the handlers, marks `processed_at`. A failure counts an attempt and retries with backoff (2, 4, 8 … up to 300 s). An event with no handler stays pending and retries, it is never dropped |
+| `OutboxDispatcher` | **Worker process only**, polls every second. Claims due rows in one short statement (`FOR UPDATE SKIP LOCKED`, and the row's `available_at` is pushed 120 s ahead as a lease), runs the handlers **outside any transaction**, then marks `processed_at` in a second short write. A crashed worker's rows come back when the lease runs out. A failure counts an attempt and retries with backoff (2, 4, 8 … up to 300 s). An event with no handler stays pending and retries, it is never dropped |
 | `WorkerModule` | Root of the worker process: `CoreModule` + outbox + (later) queue processors |
 
-Delivery is **at least once**, so handlers must be idempotent (use the message `id` as a dedupe key). This is a skeleton: once the BullMQ queues exist, each handler enqueues a job (with a deterministic `jobId`) instead of doing the work itself.
+Handlers never run inside a database transaction: a transaction held across an email or gateway call times out (Prisma's default is 5 s), rolls back the "processed" mark after the side effect happened, and the event is delivered twice (this once sent two invitation emails, the first with a dead link). Delivery is **at least once**, so handlers must be idempotent (use the message `id` as a dedupe key). This is a skeleton: once the BullMQ queues exist, each handler enqueues a job (with a deterministic `jobId`) instead of doing the work itself.
 
 Tests (`test/db/outbox.e2e-spec.ts`, real Postgres): a rolled-back transaction leaves no event; delivery with data and correlation id; no double delivery; failure keeps the event and delays the retry; a due retry succeeds; unhandled events are kept; two dispatchers at once deliver each of 30 events exactly once.
 

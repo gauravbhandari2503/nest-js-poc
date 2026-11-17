@@ -66,6 +66,5 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<
     Permission.TicketVerify,
     Permission.RefundReview,
     Permission.SupportHandle,
-    Permission.WorkerManage,
   ],
 };

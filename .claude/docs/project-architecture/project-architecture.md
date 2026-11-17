@@ -97,7 +97,7 @@ Rules of thumb:
 | `shows` | `shows`, `show_prices` | Scheduling, overlap rules, cancelling a show |
 | `pricing` | `tax_rates` | Tax rates; pure price calculator |
 | `food` | `food_items` | Food menu |
-| `memberships` | `membership_plans`, `company_membership_offers`, `customer_memberships` | Plans, opt-in, purchases, active-membership lookup |
+| `memberships` | `membership_plans`, `company_membership_offers`, `membership_opt_out_requests`, `customer_memberships` | Plans, opt-in and opt-out requests, purchases, active-membership lookup |
 | `booking` | `bookings`, `booking_seats`, `booking_food_lines`, `tickets`, `invoices` | Holds, checkout, confirmation, expiry, tickets, verify |
 | `payments` | `payments`, `payment_webhook_events`, `refunds` | Gateway adapter, webhooks, executing refunds |
 | `refund-requests` | `refund_requests` | Customer request, staff decision |

@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
+import {
+  UPCOMING_SHOWS_LOOKUP,
+  type UpcomingShowsLookup,
+} from '../../../common/utils/upcoming-shows/upcoming-shows-lookup.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
@@ -31,6 +35,8 @@ export class MovieService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Inject(UPCOMING_SHOWS_LOOKUP)
+    private readonly shows: UpcomingShowsLookup,
   ) {}
 
   async create(
@@ -135,7 +141,7 @@ export class MovieService {
 
   /**
    * Removes the movie from the catalog (soft delete: shows and bookings keep pointing at
-   * it). Module 4 adds the rule that a movie with upcoming shows cannot be removed.
+   * it). Refused while the movie has shows that have not finished.
    */
   async remove(actor: AuditActor, id: string, ip?: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
@@ -145,6 +151,12 @@ export class MovieService {
         throw new DomainError(
           ErrorCode.InvalidStateTransition,
           'This movie was already removed from the catalog',
+        );
+      }
+      if (await this.shows.hasUpcoming({ movieId: id }, tx)) {
+        throw new DomainError(
+          ErrorCode.InvalidStateTransition,
+          'This movie has upcoming shows. Companies must cancel them first',
         );
       }
       await tx.movie.update({ where: { id }, data: { deletedAt: new Date() } });

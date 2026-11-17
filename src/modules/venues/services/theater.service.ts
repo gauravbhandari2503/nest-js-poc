@@ -1,6 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
+import {
+  UPCOMING_SHOWS_LOOKUP,
+  type UpcomingShowsLookup,
+} from '../../../common/utils/upcoming-shows/upcoming-shows-lookup.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
@@ -28,6 +32,8 @@ export class TheaterService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scopes: TheaterScopeService,
+    @Inject(UPCOMING_SHOWS_LOOKUP)
+    private readonly shows: UpcomingShowsLookup,
   ) {}
 
   /** Adds a theater. Only an unscoped caller (owner, super admin): a scoped one could not see it afterwards. */
@@ -117,8 +123,8 @@ export class TheaterService {
 
   /**
    * Removes the theater and its screens from use (soft delete: past shows and bookings
-   * keep pointing at them). Owner only. Module 4 adds the rule that a theater with
-   * upcoming shows cannot be removed.
+   * keep pointing at them). Owner only. Refused while any of its screens has shows
+   * that have not finished.
    */
   async remove(
     actor: AuditActor,
@@ -130,6 +136,12 @@ export class TheaterService {
     await this.prisma.$transaction(async (tx) => {
       const theater = await this.find(tx, companyId, id, scope);
       if (!scope.all) throw ownerOnly('remove');
+      if (await this.shows.hasUpcoming({ theaterId: id }, tx)) {
+        throw new DomainError(
+          ErrorCode.InvalidStateTransition,
+          'This theater has upcoming shows. Cancel them or wait until they finish first',
+        );
+      }
 
       const now = new Date();
       await tx.theater.update({ where: { id }, data: { deletedAt: now } });

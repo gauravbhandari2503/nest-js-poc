@@ -19,8 +19,14 @@ describe('seed', () => {
   const counts = async () => ({
     permissions: await prisma.permission.count(),
     systemRoles: await prisma.role.count({ where: { companyId: null } }),
-    rolePermissions: await prisma.rolePermission.count(),
-    taxRates: await prisma.taxRate.count(),
+    // System roles only: other test files create company roles with permissions in parallel.
+    rolePermissions: await prisma.rolePermission.count({
+      where: { role: { companyId: null } },
+    }),
+    // Rates in force only: the tax-rate API tests add future-dated rows in parallel.
+    taxRates: await prisma.taxRate.count({
+      where: { effectiveFrom: { lte: new Date() } },
+    }),
     admins: await prisma.user.count({ where: { email: options.adminEmail } }),
     seededCities: await prisma.city.count({
       where: { OR: Object.keys(INDIA_CITIES).map((state) => ({ state })) },

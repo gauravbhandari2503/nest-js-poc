@@ -533,6 +533,14 @@ describe('screens, seat categories and seat layout (HTTP)', () => {
         minutes(new Date(Date.now() + 86_400_000), 0),
         minutes(new Date(Date.now() + 86_400_000), 120),
       );
+      // A real show is priced for every category its screen sells (the API requires it).
+      await prisma.showPrice.createMany({
+        data: [gold, silver].map((seatCategoryId) => ({
+          showId: show.id,
+          seatCategoryId,
+          price: 10000,
+        })),
+      });
       const customer = await createAccount(prisma, 'CLIENT');
       const booking = await createBooking(
         prisma,

@@ -135,15 +135,16 @@ Command services receive the actor explicitly (`create(actor, dto)`), never read
 
 | Class | Kind | Responsibility | Called by |
 | --- | --- | --- | --- |
-| `MembershipPlanService` | Command | Platform plan CRUD | P |
-| `MembershipOfferService` | Command | Company opt in/out, price | A |
+| `MembershipPlanService` | Command | Platform plan create and edit (retire, never delete) | P |
+| `MembershipOfferService` | Command | Company opt in, price, on/off switch, request an opt-out | A |
+| `MembershipOptOutService` | Command | Approve or reject a company's opt-out request | P |
 | `MembershipPurchaseService` | Command | Create pending membership + payment | C |
 | `MembershipActivationService` | Command | Activate on `payment.succeeded`, write ledger entries | W |
 | `MembershipLookup` | Command (internal) | Active membership + discount for a customer and company | `booking` |
 | `ClientMembershipQueries` | Query | My memberships | C |
 | `PublicMembershipQueries` | Query | Plans a company sells | Pub |
 | `AdminMembershipQueries` | Query | Company's offers | A |
-| `PlatformMembershipQueries` | Query | Plans | P |
+| `PlatformMembershipQueries` | Query | Plans and opt-out requests | P |
 
 ### booking
 
@@ -159,6 +160,7 @@ Command services receive the actor explicitly (`create(actor, dto)`), never read
 | `InvoiceService` | Command | Create mocked invoice, render PDF | `BookingConfirmationService`, C |
 | `ClientBookingQueries` | Query | My orders, ticket, invoice, download | C |
 | `AdminBookingQueries` | Query | Company bookings (theater scoped) | A |
+| `PlatformBookingQueries` | Query | All bookings with the commission earned on each | P |
 
 ### payments
 
@@ -204,6 +206,7 @@ Command services receive the actor explicitly (`create(actor, dto)`), never read
 | `AuditService` | Command (internal) | `record(tx, …)` inside the caller's transaction | Any command service |
 | `PlatformAuditQueries` | Query | Audit log viewer | P |
 | `AdminReportQueries` | Query | Company sales report | A |
+| `PlatformReportQueries` | Query | Sales report across all companies or one, with commission | P |
 | `PlatformDashboardQueries` | Query | Income, companies, bookings, pending payouts | P |
 | `OutboxService` | Command (internal) | `add(tx, event)` | Any command service |
 | `OutboxDispatcher` | Processor | Poll outbox, enqueue jobs | W |
@@ -240,8 +243,10 @@ Prefix `/v1/admin`. Guard: `@StaffOnly()`. Tenant = `companyId` from the token; 
 | Method | Path | Controller (`controllers/admin-*`) | Calls | Permission |
 | --- | --- | --- | --- | --- |
 | PATCH | `/company` | `admin-company.controller` | `CompanyPolicyService.update` | `company.manage` |
-| PUT | `/company/membership-offers/{planId}` | `admin-membership-offers.controller` | `MembershipOfferService.upsert` | `membership.manage` |
-| GET | `/company/membership-offers` | `admin-membership-offers.controller` | `AdminMembershipQueries.list` | `membership.manage` |
+| PUT | `/company/membership-offers/{planId}` | `admin-membership-offers.controller` | `MembershipOfferService.setPrice` (opt in or reprice) | `membership.manage` |
+| PATCH | `/company/membership-offers/{planId}` | `admin-membership-offers.controller` | `MembershipOfferService.setActive` | `membership.manage` |
+| POST | `/company/membership-offers/{planId}/opt-out-requests` | `admin-membership-offers.controller` | `MembershipOfferService.requestOptOut` | `membership.manage` |
+| GET | `/company/membership-offers`, `/{planId}` | `admin-membership-offers.controller` | `AdminMembershipQueries` | `membership.manage` |
 | GET | `/theaters`, `/theaters/{id}` | `admin-theaters.controller` | `AdminVenueQueries` | `theater.read` |
 | POST/PATCH/DELETE | `/theaters`, `/theaters/{id}` | `admin-theaters.controller` | `TheaterService` | `theater.manage` |
 | GET | `/theaters/{id}/screens`, `/screens/{id}` | `admin-screens.controller` | `AdminVenueQueries` | `screen.read` |
@@ -312,13 +317,17 @@ Note: `POST /support-tickets` takes a `type` (`MAINTENANCE` or `PLATFORM_REQUEST
 | PATCH | `/companies/{id}` | `platform-companies.controller` | `CompanyRatesService.update` |
 | POST | `/companies/{id}/registration-fee` | `platform-companies.controller` | `CompanyOnboardingService.recordRegistrationFee` |
 | CRUD | `/movies`, `/cities` | `platform-catalog.controller` | `MovieService`, `CityService`, `PlatformCatalogQueries` |
-| CRUD | `/membership-plans` | `platform-membership-plans.controller` | `MembershipPlanService`, `PlatformMembershipQueries` |
+| GET/POST/PATCH | `/membership-plans`, `/membership-plans/{id}` | `platform-membership-plans.controller` | `MembershipPlanService`, `PlatformMembershipQueries` |
+| GET | `/membership-opt-out-requests` | `platform-membership-opt-outs.controller` | `PlatformMembershipQueries.optOutRequests` |
+| POST | `/membership-opt-out-requests/{id}/approval`, `/rejection` | `platform-membership-opt-outs.controller` | `MembershipOptOutService` |
 | GET/POST | `/tax-rates` | `platform-tax.controller` | `PlatformTaxQueries`, `TaxRateService.add` |
 | GET/PATCH | `/platform-requests` | `platform-requests.controller` | `PlatformRequestQueries`, `SupportTicketService` |
 | GET | `/companies/{id}/balance` | `platform-ledger.controller` | `PlatformLedgerQueries.balance` |
 | GET/POST | `/settlements` | `platform-ledger.controller` | `PlatformLedgerQueries`, `SettlementService.record` |
 | POST | `/ledger-adjustments` | `platform-ledger.controller` | `LedgerAdjustmentService.adjust` |
 | GET | `/audit-logs` | `platform-audit.controller` | `PlatformAuditQueries.search` |
+| GET | `/bookings`, `/bookings/{id}` | `platform-bookings.controller` | `PlatformBookingQueries` |
+| GET | `/reports/sales` | `platform-reports.controller` | `PlatformReportQueries.sales` |
 | GET | `/dashboard` | `platform-dashboard.controller` | `PlatformDashboardQueries.get` |
 
 ### Webhooks (`/v1/webhooks`)
