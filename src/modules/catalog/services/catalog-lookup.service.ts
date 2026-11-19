@@ -15,10 +15,20 @@ export class CatalogLookupService {
   async liveMovie(
     id: string,
     db: Db = this.prisma,
-  ): Promise<{ id: string; title: string; durationMinutes: number }> {
+  ): Promise<{
+    id: string;
+    title: string;
+    durationMinutes: number;
+    releaseDate: Date;
+  }> {
     const movie = await db.movie.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, title: true, durationMinutes: true },
+      select: {
+        id: true,
+        title: true,
+        durationMinutes: true,
+        releaseDate: true,
+      },
     });
     if (!movie) throw new DomainError(ErrorCode.NotFound, 'Movie not found');
     return movie;

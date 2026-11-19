@@ -9,6 +9,7 @@ import { type AuditActor, AuditService } from '../../audit/index.js';
 import { CatalogLookupService } from '../../catalog/index.js';
 import { TheaterScopeService } from '../../rbac/index.js';
 import { VenueLookupService } from '../../venues/index.js';
+import { releaseProblems } from '../domain/release-date.js';
 import { priceProblems } from '../domain/show-prices.js';
 import {
   computeEndsAt,
@@ -79,6 +80,7 @@ export class ShowService {
 
         const problems = [
           ...this.startProblems(startsAt),
+          ...releaseProblems(startsAt, movie.releaseDate),
           ...timingProblems(dto, movie.durationMinutes),
           ...(categoryIds.length === 0
             ? [
@@ -172,7 +174,12 @@ export class ShowService {
         if (unchanged) return toShowDto(current);
 
         const problems = [
-          ...(dto.startsAt ? this.startProblems(startsAt) : []),
+          ...(dto.startsAt
+            ? [
+                ...this.startProblems(startsAt),
+                ...releaseProblems(startsAt, current.movie.releaseDate),
+              ]
+            : []),
           ...timingProblems(timing, current.movie.durationMinutes),
         ];
         if (problems.length > 0) throw invalid(problems);

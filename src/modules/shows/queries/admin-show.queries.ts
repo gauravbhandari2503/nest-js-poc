@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   buildPage,
   keysetOrderBy,
@@ -6,10 +7,16 @@ import {
   type Page,
   pageQueryLimit,
 } from '../../../common/utils/pagination/index.js';
+import type { Env } from '../../../config/env.validation.js';
 import type { UserKind } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { TheaterScopeService } from '../../rbac/index.js';
-import type { ListShowsQueryDto, ShowDto } from '../dto/show.dto.js';
+import { MAX_INTERVAL_MINUTES } from '../domain/show-timing.js';
+import type {
+  ListShowsQueryDto,
+  ShowDto,
+  ShowSettingsDto,
+} from '../dto/show.dto.js';
 import { SHOW_INCLUDE, toShowDto } from '../dto/show.mapper.js';
 import { findShowInScope } from '../utils/show-access.js';
 
@@ -18,10 +25,25 @@ type Caller = { id: string; kind: UserKind };
 /** A company's shows, limited to the caller's theater scope. Always filtered by `companyId`. */
 @Injectable()
 export class AdminShowQueries {
+  private readonly cleaningBufferMinutes: number;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly scopes: TheaterScopeService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.cleaningBufferMinutes = config.get('SHOW_CLEANING_BUFFER_MINUTES', {
+      infer: true,
+    });
+  }
+
+  /** The same constants `ShowService` uses to work out `endsAt`. */
+  settings(): ShowSettingsDto {
+    return {
+      cleaningBufferMinutes: this.cleaningBufferMinutes,
+      maxIntervalMinutes: MAX_INTERVAL_MINUTES,
+    };
+  }
 
   /** Latest start first. Filter by `from` to see what is coming up. */
   async list(

@@ -4,7 +4,10 @@ import { AuditModule } from '../audit/index.js';
 import { CatalogModule } from '../catalog/index.js';
 import { VenuesModule } from '../venues/index.js';
 import { AdminShowsController } from './controllers/admin-shows.controller.js';
+import { PublicMoviesController } from './controllers/public-movies.controller.js';
+import { PublicShowsController } from './controllers/public-shows.controller.js';
 import { AdminShowQueries } from './queries/admin-show.queries.js';
+import { PublicShowQueries } from './queries/public-show.queries.js';
 import { ShowService } from './services/show.service.js';
 import { UpcomingShowsService } from './services/upcoming-shows.service.js';
 
@@ -15,10 +18,15 @@ import { UpcomingShowsService } from './services/upcoming-shows.service.js';
 @Global()
 @Module({
   imports: [AuditModule, CatalogModule, VenuesModule],
-  controllers: [AdminShowsController],
+  controllers: [
+    AdminShowsController,
+    PublicMoviesController,
+    PublicShowsController,
+  ],
   providers: [
     ShowService,
     AdminShowQueries,
+    PublicShowQueries,
     UpcomingShowsService,
     { provide: UPCOMING_SHOWS_LOOKUP, useExisting: UpcomingShowsService },
   ],

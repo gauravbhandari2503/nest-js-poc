@@ -23,6 +23,14 @@ export type ShowStatusValue = (typeof SHOW_STATUSES)[number];
 /** Paise is an integer; a seat can be free (0) but never negative. */
 const MAX_PRICE_PAISE = 10_000_000;
 
+/** The scheduling constants the server applies, so a form can show the end time before saving. */
+export class ShowSettingsDto {
+  /** Minutes added after every show for cleaning; already included in `endsAt`. */
+  cleaningBufferMinutes: number;
+  /** The longest interval a show may have. */
+  maxIntervalMinutes: number;
+}
+
 export class ShowPriceDto {
   seatCategoryId: string;
   seatCategoryName: string;

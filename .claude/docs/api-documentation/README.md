@@ -13,8 +13,10 @@ Everything the frontend needs to call the backend as it exists **today**. Genera
 | [07-admin-catalog.md](07-admin-catalog.md) | Company staff: read-only cities and movies |
 | [08-admin-shows.md](08-admin-shows.md) | Company staff: shows and prices; super admin: tax rates |
 | [09-memberships.md](09-memberships.md) | Super admin: membership plans and opt-out requests; owner: opt in, price, on/off, request opt-out |
+| [11-booking.md](11-booking.md) | Customer: seat map, hold seats, my bookings, give up an unpaid booking |
+| [10-public-browse.md](10-public-browse.md) | Customer app, no login: cities, theaters, movies, a day's shows, show details |
 
-Not built yet (no endpoints): `/v1/public`, `/v1/client` (bookings, memberships), food, refunds, webhooks.
+Not built yet (no endpoints): `/v1/client` (bookings, memberships), the public seat map, food, refunds, webhooks.
 
 ---
 

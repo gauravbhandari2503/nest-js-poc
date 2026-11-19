@@ -30,6 +30,7 @@ describe('shows (HTTP)', () => {
   let company: { id: string };
   let owner: ReturnType<typeof as>;
   let maintenance: ReturnType<typeof as>;
+  let client: ReturnType<typeof as>;
   let scoped: ReturnType<typeof as>;
   let theaterA: { id: string };
   let theaterB: { id: string };
@@ -198,6 +199,7 @@ describe('shows (HTTP)', () => {
       roleName: SystemRole.MaintenanceStaff,
     });
     maintenance = as(await tokenFor(maintenanceUser.email));
+    client = as(await tokenFor((await createAccount(prisma, 'CLIENT')).email));
     gold = (await category(`Gold ${uid()}`, 20)).id;
     silver = (await category(`Silver ${uid()}`, 10)).id;
     theaterA = await theater();
@@ -580,6 +582,84 @@ describe('shows (HTTP)', () => {
         },
       });
       await owner.post(`/v1/admin/shows/${show.id}/cancellation`).expect(409);
+    });
+  });
+
+  describe('settings', () => {
+    it('tells the form the constants the server uses for the end time', async () => {
+      const res = await owner.get('/v1/admin/shows/settings').expect(200);
+      expect(res.body.data).toEqual({
+        cleaningBufferMinutes: 15,
+        maxIntervalMinutes: 60,
+      });
+      // The numbers really are what endsAt is made of.
+      const start = day();
+      const show = await newShow(start);
+      expect(new Date(show.endsAt).getTime() - start.getTime()).toBe(
+        (120 + 15 + res.body.data.cleaningBufferMinutes) * 60_000,
+      );
+    });
+
+    it('is readable by anyone who can read shows, and by nobody else', async () => {
+      await maintenance.get('/v1/admin/shows/settings').expect(200);
+      await client.get('/v1/admin/shows/settings').expect(403);
+      await http.get('/v1/admin/shows/settings').expect(401);
+    });
+  });
+
+  describe('release date', () => {
+    // 2090-06-01 starts at 00:00 India time, which is 18:30 UTC on 31 May.
+    const releaseDay = new Date('2090-06-01T00:00:00.000Z');
+    const opens = new Date('2090-05-31T18:30:00.000Z');
+    let ownScreen: { id: string };
+    let released: { id: string };
+
+    beforeAll(async () => {
+      ownScreen = await screenWithSeats((await theater()).id);
+      released = await createMovie(prisma);
+      await prisma.movie.update({
+        where: { id: released.id },
+        data: { releaseDate: releaseDay },
+      });
+    });
+
+    const create = (startsAt: Date) =>
+      owner
+        .post('/v1/admin/shows')
+        .send(body(startsAt, { screenId: ownScreen.id, movieId: released.id }));
+
+    it('refuses a show that starts before the release day begins in India', async () => {
+      const res = await create(minutes(opens, -1)).expect(422);
+      expect(res.body.code).toBe('VALIDATION_FAILED');
+      const [problem] = res.body.errors as { field: string; message: string }[];
+      expect(problem).toMatchObject({ field: 'startsAt' });
+      expect(problem?.message).toContain('2090-06-01');
+    });
+
+    it('allows a show from the first minute of the release day, and any later day', async () => {
+      await create(opens).expect(201);
+      await create(new Date('2090-06-05T10:00:00.000Z')).expect(201);
+    });
+
+    it('applies when moving a show too, but not to the other fields', async () => {
+      const show = (
+        await create(new Date('2090-07-01T10:00:00.000Z')).expect(201)
+      ).body.data as { id: string };
+      const res = await owner
+        .patch(`/v1/admin/shows/${show.id}`)
+        .send({ startsAt: minutes(opens, -60).toISOString() })
+        .expect(422);
+      expect(
+        (res.body.errors as { field: string }[]).map((e) => e.field),
+      ).toContain('startsAt');
+      await owner
+        .patch(`/v1/admin/shows/${show.id}`)
+        .send({ intervalDurationMinutes: 20 })
+        .expect(200);
+      await owner
+        .patch(`/v1/admin/shows/${show.id}`)
+        .send({ startsAt: new Date('2090-07-02T10:00:00.000Z').toISOString() })
+        .expect(200);
     });
   });
 

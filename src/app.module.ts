@@ -12,6 +12,7 @@ import { JwtAuthGuard } from './common/auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from './common/auth/guards/permissions.guard.js';
 import { TenantContextGuard } from './common/tenancy/tenant-context.guard.js';
 import { CatalogModule } from './modules/catalog/index.js';
+import { BookingModule } from './modules/booking/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { IdentityModule } from './modules/identity/index.js';
 import { MembershipsModule } from './modules/memberships/index.js';
@@ -72,6 +73,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PricingModule,
     ShowsModule,
     MembershipsModule,
+    BookingModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

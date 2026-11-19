@@ -48,11 +48,16 @@ export async function seedPermissions(prisma: PrismaClient) {
   });
 }
 
-export async function seedSystemRoles(prisma: PrismaClient) {
-  for (const [name, codes] of Object.entries(SYSTEM_ROLE_PERMISSIONS) as [
-    SystemRoleName,
-    readonly string[],
-  ][]) {
+/**
+ * Makes each system role hold exactly the permissions listed for it. `roles` defaults to the
+ * real catalogue; tests pass a role of their own so they never touch the roles every other
+ * test depends on.
+ */
+export async function seedSystemRoles(
+  prisma: PrismaClient,
+  roles: Record<string, readonly string[]> = SYSTEM_ROLE_PERMISSIONS,
+) {
+  for (const [name, codes] of Object.entries(roles)) {
     // The unique index on system role names is partial (company_id IS NULL), which
     // Prisma cannot target in an upsert, so look the role up first.
     const existing = await prisma.role.findFirst({

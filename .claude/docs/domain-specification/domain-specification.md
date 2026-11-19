@@ -153,7 +153,7 @@ The super admin runs onboarding, the shared catalog, tax and oversight; companie
 | Company onboarding | Offline: the company visits the office; the super admin registers the company, its owner, commission rates and the registration fee (paid offline, recorded in the system). The owner receives an email to set a password |
 | Venue hierarchy | Company → Theaters (can be in different cities) → Screens → Seats with categories |
 | Movie catalog | Global and maintained by the super admin; companies only schedule shows from it and raise a platform request for changes |
-| Shows | Created by the company: movie, screen, start time, interval time, seat prices by category; shows on the same screen cannot overlap |
+| Shows | Created by the company: movie, screen, start time, interval time, seat prices by category; shows on the same screen cannot overlap, and a show cannot start before the movie's release date |
 | Tax | Rates per item type (ticket, food, membership) are set by the super admin following current government norms, and copied onto each booking |
 | Audit log | Every admin action is recorded (who, what, before and after, when); the super admin can view it per module |
 | Company report | Sales report for the company's theaters |

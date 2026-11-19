@@ -291,9 +291,10 @@ Note: `POST /support-tickets` takes a `type` (`MAINTENANCE` or `PLATFORM_REQUEST
 
 | Method | Path | Controller (`controllers/public-*`) | Calls |
 | --- | --- | --- | --- |
-| GET | `/cities` | `public-catalog.controller` | `PublicCatalogQueries.cities` |
-| GET | `/movies`, `/movies/{id}` | `public-catalog.controller` | `PublicCatalogQueries` |
-| GET | `/shows`, `/shows/{id}` | `public-shows.controller` | `PublicShowQueries` |
+| GET | `/cities`, `/movies/{id}` | `public-catalog.controller` (catalog) | `PublicCatalogQueries` |
+| GET | `/theaters` | `public-venues.controller` (venues) | `PublicVenueQueries.theaters` |
+| GET | `/movies` | `public-movies.controller` (shows) | `PublicShowQueries.movies` (needs shows, so it lives in `shows`) |
+| GET | `/shows`, `/shows/{id}` | `public-shows.controller` (shows) | `PublicShowQueries` |
 | GET | `/shows/{id}/seats` | `public-shows.controller` | `PublicShowQueries.seatMap` |
 | GET | `/shows/{id}/food` | `public-shows.controller` | `PublicFoodQueries.forShow` |
 | GET | `/companies/{id}/membership-offers` | `public-memberships.controller` | `PublicMembershipQueries.offers` |

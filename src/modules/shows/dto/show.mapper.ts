@@ -13,7 +13,14 @@ export const SHOW_INCLUDE = {
       theater: { select: { id: true, name: true } },
     },
   },
-  movie: { select: { id: true, title: true, durationMinutes: true } },
+  movie: {
+    select: {
+      id: true,
+      title: true,
+      durationMinutes: true,
+      releaseDate: true,
+    },
+  },
   prices: {
     include: { seatCategory: { select: { name: true, sortOrder: true } } },
   },

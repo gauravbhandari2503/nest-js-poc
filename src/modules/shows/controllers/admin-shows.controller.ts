@@ -26,6 +26,7 @@ import {
   ListShowsQueryDto,
   SetShowPricesDto,
   type ShowDto,
+  type ShowSettingsDto,
   UpdateShowDto,
 } from '../dto/show.dto.js';
 import { AdminShowQueries } from '../queries/admin-show.queries.js';
@@ -49,6 +50,13 @@ export class AdminShowsController {
     @Query() query: ListShowsQueryDto,
   ): Promise<Page<ShowDto>> {
     return this.queries.list(actorOf(user), companyId, query);
+  }
+
+  /** Declared before `:id`, so "settings" is never read as an id. */
+  @Get('settings')
+  @RequirePermissions(Permission.ShowRead)
+  settings(): ShowSettingsDto {
+    return this.queries.settings();
   }
 
   @Post()

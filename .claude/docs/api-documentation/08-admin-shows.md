@@ -26,6 +26,9 @@ Scheduling screenings. Reads need `show.read` (owner and maintenance staff); cre
 ## GET `/v1/admin/shows`
 Latest start first. Query: `theaterId?`, `screenId?`, `movieId?`, `status?`, `from?` (shows starting at or after, ISO 8601), `to?` (starting before), pagination. → page of `Show`. To list upcoming shows send `from=<now>`.
 
+## GET `/v1/admin/shows/settings`
+`show.read`. → `{ "cleaningBufferMinutes": 15, "maxIntervalMinutes": 60 }`. Use it to compute the end time in the form before saving: `endsAt = startsAt + movie.durationMinutes + intervalDurationMinutes + cleaningBufferMinutes`. The same value is already inside every show's `endsAt`.
+
 ## GET `/v1/admin/shows/:id`
 → `Show`; `404` if unknown, another company's, or outside the caller's theaters.
 
@@ -35,7 +38,7 @@ Body:
 | Field | Rule |
 | --- | --- |
 | `screenId`, `movieId` | UUIDs. Screen must be a live screen of the company; movie must still be in the catalog (else `404`) |
-| `startsAt` | ISO 8601, in the future |
+| `startsAt` | ISO 8601, in the future, and not before the movie's release date (the release day starts at 00:00 India time, which is 18:30 UTC the evening before; otherwise `422` on `startsAt`) |
 | `intervalOffsetMinutes` | Minutes after the start when the interval begins: 1 up to film length minus 1 |
 | `intervalDurationMinutes` | 0 to 60 |
 | `prices` | `[{ seatCategoryId, price }]`: **exactly one price for every seat category the screen's seats use**. No missing, extra or repeated categories; `price` integer paise, 0 or more |
@@ -43,7 +46,7 @@ Body:
 → **201** `Show`. Errors: `422 VALIDATION_FAILED` (all problems at once, `errors[].field` like `startsAt`, `prices.1.seatCategoryId`; a screen with no seats is reported on `screenId`), `404`, `409 SHOW_OVERLAP` (another live show on the screen overlaps; cancelled shows do not count).
 
 ## PATCH `/v1/admin/shows/:id`
-Timing only; at least one of `startsAt`, `intervalOffsetMinutes`, `intervalDurationMinutes`. The end time is recalculated. The movie and screen cannot change: cancel and schedule a new show. → `Show`.
+Timing only (a new `startsAt` must also respect the movie's release date); at least one of `startsAt`, `intervalOffsetMinutes`, `intervalDurationMinutes`. The end time is recalculated. The movie and screen cannot change: cancel and schedule a new show. → `Show`.
 `409 INVALID_STATE_TRANSITION` if the show is cancelled, completed or has started, **or already has a booking** (cancel it instead); `409 SHOW_OVERLAP`; `422`.
 
 ## PUT `/v1/admin/shows/:id/prices`

@@ -1,6 +1,6 @@
 import argon2 from 'argon2';
 import { INDIA_CITIES } from '../../prisma/seed/cities.js';
-import { runSeed } from '../../prisma/seed/run.js';
+import { runSeed, seedSystemRoles } from '../../prisma/seed/run.js';
 import {
   ALL_PERMISSIONS,
   SYSTEM_ROLE_PERMISSIONS,
@@ -95,23 +95,58 @@ describe('seed', () => {
     expect(after.passwordHash).toBe(admin.passwordHash);
   });
 
-  it('removes a permission that is no longer in code and restores a missing role grant', async () => {
+  it('removes a permission that is no longer in code', async () => {
     await prisma.permission.create({
       data: { code: 'obsolete.permission', description: 'x' },
     });
-    const owner = await prisma.role.findFirstOrThrow({
-      where: { name: 'COMPANY_OWNER', companyId: null },
-    });
-    await prisma.rolePermission.deleteMany({ where: { roleId: owner.id } });
 
     await runSeed(prisma, options);
 
     expect(
       await prisma.permission.count({ where: { code: 'obsolete.permission' } }),
     ).toBe(0);
-    expect(
-      await prisma.rolePermission.count({ where: { roleId: owner.id } }),
-    ).toBe(ALL_PERMISSIONS.length);
+  });
+
+  // This works on a role of its own. The real COMPANY_OWNER role is shared by every test
+  // file running in parallel, and emptying it even briefly makes their owners get 403.
+  it('restores a missing role grant and drops one that is no longer listed', async () => {
+    const name = `TEST_ROLE_${uid()}`;
+    const role = await prisma.role.create({ data: { name, isSystem: true } });
+    const grant = async (code: string) =>
+      prisma.rolePermission.create({
+        data: {
+          roleId: role.id,
+          permissionId: (
+            await prisma.permission.findUniqueOrThrow({ where: { code } })
+          ).id,
+        },
+      });
+    const held = async () =>
+      (
+        await prisma.rolePermission.findMany({
+          where: { roleId: role.id },
+          include: { permission: true },
+        })
+      )
+        .map((g) => g.permission.code)
+        .sort();
+
+    try {
+      await grant('show.read'); // no longer listed: must go
+      await seedSystemRoles(prisma, {
+        [name]: ['theater.read', 'screen.read'], // missing: must come back
+      });
+      expect(await held()).toEqual(['screen.read', 'theater.read']);
+
+      // Running it again changes nothing.
+      await seedSystemRoles(prisma, {
+        [name]: ['theater.read', 'screen.read'],
+      });
+      expect(await held()).toEqual(['screen.read', 'theater.read']);
+    } finally {
+      await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
+      await prisma.role.delete({ where: { id: role.id } });
+    }
   });
 
   it('refuses to adopt an existing non-admin user as the super admin', async () => {
