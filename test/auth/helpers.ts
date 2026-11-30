@@ -2,6 +2,7 @@ import { type INestApplication, Controller, Get } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import argon2 from 'argon2';
+import { PermissionsSyncService } from '../../src/modules/rbac/services/permissions-sync.service.js';
 import { AppModule } from '../../src/app.module.js';
 import { Permission, SystemRole } from '../../src/common/auth/permissions.js';
 import {
@@ -55,6 +56,10 @@ export async function createApp(): Promise<{
   })
     .overrideProvider(MailService)
     .useValue(mail)
+    // The boot check (permissions table equals code) is unit tested. Here it would only
+    // fail apps that start while the seed tests briefly change the shared permissions table.
+    .overrideProvider(PermissionsSyncService)
+    .useValue({ onApplicationBootstrap: async () => {} })
     // Auth routes allow 10 requests a minute; the tests make far more than that.
     .overrideProvider(ThrottlerStorage)
     .useValue({
@@ -66,7 +71,7 @@ export async function createApp(): Promise<{
       }),
     })
     .compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ rawBody: true });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

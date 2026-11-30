@@ -45,6 +45,22 @@ export class BookingExpiryService {
     return count;
   }
 
+  /**
+   * Lets go of a booking that will not be paid (the gateway was unreachable): expired now,
+   * seats released, whatever the deadline. A booking no longer `PENDING` is left alone.
+   */
+  async release(db: Db, bookingId: string, reason: string): Promise<void> {
+    const { count } = await db.booking.updateMany({
+      where: { id: bookingId, status: 'PENDING' },
+      data: { status: 'EXPIRED', cancelReason: reason },
+    });
+    if (count === 0) return;
+    await db.bookingSeat.updateMany({
+      where: { bookingId, status: 'HELD' },
+      data: { status: 'RELEASED' },
+    });
+  }
+
   /** The per-minute sweep: expires every overdue pending booking, a batch at a time. */
   async sweep(now = new Date()): Promise<number> {
     let total = 0;

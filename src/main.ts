@@ -17,6 +17,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     instrument: ObserveInstrument,
     bufferLogs: true,
+    // Webhook signatures are checked over the exact bytes the gateway sent.
+    rawBody: true,
     httpsOptions: {
       key: readFileSync(join(certDir, 'bookmyticket.test-key.pem')),
       cert: readFileSync(join(certDir, 'bookmyticket.test.pem')),

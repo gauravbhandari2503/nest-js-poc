@@ -40,6 +40,8 @@ lerna-debug.log*
 
 # dotenv environment variable files
 .env
+# local notes that hold credentials
+razor-pay.md
 .env.development.local
 .env.test.local
 .env.production.local

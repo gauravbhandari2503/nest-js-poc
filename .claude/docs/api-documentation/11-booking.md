@@ -1,6 +1,6 @@
 # 11 · Booking: seat map and hold
 
-Customer flow up to the point of payment. **Payment is not built yet**: a booking you create stays `PENDING` and expires after 10 minutes. Confirmation, ticket and QR come with the payment milestone.
+Customer flow from picking seats to holding them. Paying, the ticket and the invoice are in [12-payment-and-tickets.md](12-payment-and-tickets.md).
 
 ## Seat map · `GET /v1/public/shows/:id/seats` (no login)
 
@@ -35,6 +35,7 @@ interface Booking {
   heldUntil: string;                           // show a countdown to this
   show: { id; startsAt; movieTitle; theaterName; screenName };
   seats: { seatId; label; seatCategoryId; seatCategoryName; unitPrice; discountAmount; taxAmount }[];
+  payment: { id; provider; orderId; amount; currency; status: 'INITIATED' | 'SUCCEEDED' | 'FAILED' } | null;   // null only for a free booking
   seatsSubtotal: number; discountAmount: number; foodSubtotal: number; taxAmount: number;
   totalAmount: number;                         // seatsSubtotal - discountAmount + foodSubtotal + taxAmount
   createdAt: string;
@@ -49,6 +50,7 @@ All amounts are paise. Prices are fixed when the booking is made; later changes 
 | `409 SHOW_NOT_BOOKABLE` | Show started, cancelled, or has no price for a chosen seat | Send them back to the show list |
 | `404 NOT_FOUND` | Unknown show, or the company is suspended | |
 | `422 VALIDATION_FAILED` | 0 or more than 10 seats, repeated ids, a seat not on this screen, or a missing `Idempotency-Key` | |
+| `502 PAYMENT_PROVIDER_UNAVAILABLE` | The payment provider could not be reached. **Nothing is held**: the seats were released at once | Offer a retry |
 | `401` / `403` | Not logged in / not a customer account | |
 
 ## My bookings (customer login)

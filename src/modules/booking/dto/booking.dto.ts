@@ -38,6 +38,17 @@ export class BookingSeatDto {
   taxAmount: number;
 }
 
+/** The latest payment of a booking: what the client needs to send the customer to the gateway. */
+export class BookingPaymentDto {
+  id: string;
+  provider: string;
+  /** The gateway's order id. */
+  orderId: string;
+  amount: number;
+  currency: string;
+  status: 'INITIATED' | 'SUCCEEDED' | 'FAILED';
+}
+
 export class BookingDto {
   id: string;
   /** What the customer quotes: `BMT-K7Q2XM4D`. */
@@ -54,6 +65,8 @@ export class BookingDto {
     screenName: string;
   };
   seats: BookingSeatDto[];
+  /** Null until a payment exists (and for a free booking). */
+  payment: BookingPaymentDto | null;
   /** All amounts are paise. `total = seatsSubtotal - discount + food + tax`. */
   seatsSubtotal: number;
   discountAmount: number;

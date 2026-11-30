@@ -111,7 +111,7 @@ Memberships are sold per company: a membership bought from Company A gives disco
 Customers can only request a refund; company staff decide the amount by hand, following the company's own published policy.
 
 - Each company writes its own cancellation and refund policy, shown to customers before they book
-- A customer raises a refund request on a booking, before the show ends
+- A customer can raise a refund request on a booking up to 4 hours before the show starts (`REFUND_CUTOFF_HOURS`); staff decide it by hand, and may still decide a request made in time until the show ends
 - Maintenance staff review it and approve with an amount (never more than was paid) or reject it
 - An approved refund is paid back through the payment gateway and the customer is emailed
 - No refunds are possible after the show has completed

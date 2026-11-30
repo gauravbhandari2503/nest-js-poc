@@ -35,6 +35,8 @@ export class SeatClaimRepository {
       showId: string;
       heldUntil: Date;
       seats: readonly SeatToClaim[];
+      /** `SOLD` re-claims seats for a booking that is being confirmed after its hold ran out. */
+      status?: 'HELD' | 'SOLD';
     },
   ): Promise<string[]> {
     const seats = [...input.seats].sort((a, b) =>
@@ -48,7 +50,7 @@ export class SeatClaimRepository {
          unit_price, discount_amount, tax_rate_bps, tax_amount, updated_at)
       SELECT
         t.id, ${input.bookingId}::uuid, ${input.showId}::uuid, t.seat_id, t.category_id,
-        'HELD'::seat_hold_status, ${input.heldUntil},
+        ${input.status ?? 'HELD'}::seat_hold_status, ${input.heldUntil},
         t.unit_price, t.discount, t.tax_rate_bps, t.tax, now()
       FROM unnest(
         ${col(() => randomUUID())}::uuid[],

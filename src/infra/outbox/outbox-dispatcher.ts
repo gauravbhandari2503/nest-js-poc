@@ -48,6 +48,11 @@ export class OutboxDispatcher implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: OutboxHandlerRegistry,
+    /**
+     * Claim only these event types. Unused in production (the worker handles everything); the
+     * tests share one outbox table and use it to touch nobody else's rows.
+     */
+    private readonly onlyTypes?: readonly string[],
   ) {}
 
   onModuleInit() {
@@ -124,6 +129,8 @@ export class OutboxDispatcher implements OnModuleInit, OnModuleDestroy {
         SELECT id
         FROM outbox_events
         WHERE processed_at IS NULL AND available_at <= now()
+          AND (${this.onlyTypes ? [...this.onlyTypes] : null}::text[] IS NULL
+               OR type = ANY(${this.onlyTypes ? [...this.onlyTypes] : null}::text[]))
         ORDER BY available_at, id
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED

@@ -13,10 +13,13 @@ Everything the frontend needs to call the backend as it exists **today**. Genera
 | [07-admin-catalog.md](07-admin-catalog.md) | Company staff: read-only cities and movies |
 | [08-admin-shows.md](08-admin-shows.md) | Company staff: shows and prices; super admin: tax rates |
 | [09-memberships.md](09-memberships.md) | Super admin: membership plans and opt-out requests; owner: opt in, price, on/off, request opt-out |
-| [11-booking.md](11-booking.md) | Customer: seat map, hold seats, my bookings, give up an unpaid booking |
 | [10-public-browse.md](10-public-browse.md) | Customer app, no login: cities, theaters, movies, a day's shows, show details |
+| [11-booking.md](11-booking.md) | Customer: seat map, hold seats, my bookings, give up an unpaid booking |
+| [12-payment-and-tickets.md](12-payment-and-tickets.md) | Customer: how paying works, payment history, ticket with signed QR, invoice |
+| [13-admin-bookings-and-gate.md](13-admin-bookings-and-gate.md) | Staff: bookings list, scan a ticket at the gate; super admin: bookings with commission |
+| [14-refunds.md](14-refunds.md) | Customer: ask for a refund; staff: review queue, approve with amount, reject; what happens when a show is cancelled |
 
-Not built yet (no endpoints): `/v1/client` (bookings, memberships), the public seat map, food, refunds, webhooks.
+Not built yet (no endpoints): food ordering, buying a membership and the membership discount at checkout, ticket PDF/PNG download, ledger/settlements/sales reports, support tickets. Booking totals already carry `foodSubtotal` and `discountAmount` fields (always 0 until then).
 
 ---
 
@@ -32,9 +35,12 @@ Not built yet (no endpoints): `/v1/client` (bookings, memberships), the public s
 
 | Prefix | Caller | Notes |
 | --- | --- | --- |
+| `/v1/public/*` | Anyone, no login | Browse cities, theaters, movies, shows, the seat map, payment config |
 | `/v1/auth/*` | Anyone (except `password/change`, `me`) | Rate limited (see 6) |
-| `/v1/platform/*` | `SUPER_ADMIN` only | |
+| `/v1/client/*` | `CLIENT` (customer) only | Bookings, payments, tickets, refund requests |
 | `/v1/admin/*` | `STAFF` of a company, or `SUPER_ADMIN` acting on a company | Also needs a permission per route |
+| `/v1/platform/*` | `SUPER_ADMIN` only | |
+| `/v1/webhooks/*` | The payment gateway (signature, no login) | Not for the frontend to call |
 
 User `kind`: `CLIENT` (customer), `STAFF`, `SUPER_ADMIN`.
 
@@ -55,9 +61,9 @@ A `SUPER_ADMIN` can call any `/v1/admin/*` route by adding `X-Company-Id: <compa
 
 ### Permissions
 
-`GET /v1/auth/me` returns `permissions: string[]`. Hide menus/buttons from that list. The super admin holds all; customers none. Codes in use: `company.manage`, `theater.read|manage`, `screen.read|manage`, `staff.read|manage`, `show.read|manage|cancel`. (Others exist for later modules: `food.*`, `booking.read`, `ticket.verify`, `refund.review`, `support.handle`, `worker.manage`, `report.read`, `membership.manage`, `platform_request.create`.)
+`GET /v1/auth/me` returns `permissions: string[]`. Hide menus/buttons from that list. The super admin holds all; customers none. Codes in use: `company.manage`, `theater.read|manage`, `screen.read|manage`, `staff.read|manage`, `show.read|manage|cancel`, `membership.manage`, `booking.read`, `ticket.verify`, `refund.review`. (Others exist for later modules: `food.*`, `support.handle`, `worker.manage`, `report.read`, `platform_request.create`.)
 
-System roles: `COMPANY_OWNER` (everything) and `MAINTENANCE_STAFF` (read-only on theaters/screens/shows/food/bookings plus ticket verify, refund review, support). Companies can also have custom roles.
+System roles: `COMPANY_OWNER` (everything) and `MAINTENANCE_STAFF` (read-only on theaters/screens/shows/food/bookings plus ticket verify and refund review; no support yet). Companies can also have custom roles.
 
 **Owner-only actions** (beyond the permission): creating/editing/deleting theaters and managing seat categories return `403 FORBIDDEN` for non-owner staff. Non-owner staff are also limited to the theaters assigned to them (others look like `404`).
 
@@ -119,8 +125,30 @@ For `VALIDATION_FAILED`, `errors` is a list of `{ field, message }` (nested fiel
 | `SCREEN_EXISTS` | 409 | Theater already has a screen with that name |
 | `SEAT_CATEGORY_EXISTS` | 409 | Company already has that category name |
 | `INVALID_STATE_TRANSITION` | 409 | Action not allowed in current state (details in `message`) |
+| `TAX_RATE_EXISTS` | 409 | A tax rate for that type and moment already exists |
+| `MEMBERSHIP_PLAN_EXISTS` | 409 | Plan name already used |
+| `SHOW_OVERLAP` | 409 | Another live show on that screen overlaps (cleaning time included) |
+| `SHOW_NOT_BOOKABLE` | 409 | Show started, cancelled, or a chosen seat has no price |
+| `SEAT_UNAVAILABLE` | 409 | A seat was just taken. `errors.seatIds` lists which; nothing was held |
+| `OPEN_CHECKOUT_EXISTS` | 409 | The customer already has an unpaid booking for this show. `errors.bookingId` |
+| `BOOKING_EXPIRED` | 409 | The 10-minute hold already ran out |
+| `PAYMENT_PROVIDER_UNAVAILABLE` | 502 | Gateway unreachable; the seats were released, offer a retry |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | Same `Idempotency-Key`, different request |
+| `IDEMPOTENCY_KEY_IN_PROGRESS` | 409 | Same key, first call still running |
+| `REFUND_NOT_ALLOWED` | 409 | Cannot ask for / grant a refund now (message says why) |
+| `REFUND_AMOUNT_EXCEEDS_PAID` | 422 | Approved amount above what is left to refund. `errors.maxRefundable` |
+| `TICKET_ALREADY_USED` | 409 | Ticket scanned before. `errors.usedAt`, `errors.usedByEmployeeId` |
+| `TICKET_INVALID` | 422 | Forged, wrong company or theater, cancelled booking, show over or cancelled |
 | `RATE_LIMITED` | 429 | Too many requests; back off |
 | `INTERNAL` | 500 | Our fault; show generic error with `correlationId` |
+
+### Idempotency (`Idempotency-Key`)
+
+`POST /v1/client/bookings` **requires** an `Idempotency-Key` header (8 to 128 characters, a UUID is ideal). Generate one per attempt and **reuse it when you retry the same request** (timeout, lost connection): the server then returns the first result instead of creating a second booking (the replay carries an `Idempotent-Replayed: true` header). The same key with a different body is `422 IDEMPOTENCY_KEY_REUSED`; the same key while the first call is still running is `409 IDEMPOTENCY_KEY_IN_PROGRESS`. Keys are per user and expire after 24 hours. A failed call frees its key, so a retry after an error runs again.
+
+### Money and times, again
+
+All amounts are integer **paise** (`23600` is Rs 236.00). Show times are UTC; the "day" a show belongs to is the **Indian calendar day** (UTC+05:30).
 
 ## 5. Pagination (all list endpoints)
 
@@ -180,3 +208,30 @@ Global default: 100 requests/min. `/v1/auth/*` is stricter: **10/min** for regis
 | GET/POST | `/v1/admin/seat-categories` | staff | `screen.read` / `screen.manage` (owner) |
 | GET/PATCH/DELETE | `/v1/admin/seat-categories/:id` | staff | `screen.read` / `screen.manage` (owner) |
 | GET | `/v1/admin/cities`, `/movies`, `/movies/:id` | staff | — (any staff) |
+| GET | `/v1/admin/shows`, `/settings`, `/:id` | staff | `show.read` |
+| POST/PATCH | `/v1/admin/shows[/:id]` | staff | `show.manage` |
+| PUT | `/v1/admin/shows/:id/prices` | staff | `show.manage` |
+| POST | `/v1/admin/shows/:id/cancellation` | staff | `show.cancel` (also refunds every paid booking) |
+| GET/POST | `/v1/platform/tax-rates` | super admin | — |
+| POST/GET/GET/PATCH | `/v1/platform/membership-plans[/:id]` | super admin | — |
+| GET | `/v1/platform/membership-opt-out-requests` | super admin | — |
+| POST | `/v1/platform/membership-opt-out-requests/:id/approval`, `/rejection` | super admin | — |
+| GET/PUT/PATCH | `/v1/admin/company/membership-offers[/:planId]` | staff | `membership.manage` |
+| POST | `/v1/admin/company/membership-offers/:planId/opt-out-requests` | staff | `membership.manage` |
+| GET | `/v1/public/cities`, `/theaters`, `/movies`, `/movies/:id`, `/shows`, `/shows/:id` | public | — |
+| GET | `/v1/public/shows/:id/seats` | public | — |
+| GET | `/v1/public/payment-config` | public | — |
+| POST | `/v1/client/bookings` (`Idempotency-Key`) | customer | — |
+| GET | `/v1/client/bookings`, `/:id`, `/:id/ticket`, `/:id/invoice` | customer | — |
+| POST | `/v1/client/bookings/:id/cancellation` | customer | — |
+| POST | `/v1/client/bookings/:id/refund-requests` | customer | — |
+| GET | `/v1/client/refund-requests` | customer | — |
+| GET | `/v1/client/payments` | customer | — |
+| POST | `/v1/client/payments/:id/verification` | customer | — |
+| POST | `/v1/client/payments/:id/mock-outcome` | customer | dev only (mock gateway) |
+| GET | `/v1/admin/bookings`, `/:id` | staff | `booking.read` |
+| POST | `/v1/admin/tickets/verify` | staff | `ticket.verify` |
+| GET | `/v1/admin/refund-requests` | staff | `refund.review` |
+| POST | `/v1/admin/refund-requests/:id/approval`, `/rejection` | staff | `refund.review` |
+| GET | `/v1/platform/bookings`, `/:id` | super admin | — (commission shown) |
+| POST | `/v1/webhooks/payments/:provider` | the gateway | signature |

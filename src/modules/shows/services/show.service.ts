@@ -4,11 +4,13 @@ import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
 import type { Env } from '../../../config/env.validation.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
+import { OutboxService } from '../../../infra/outbox/outbox.service.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
 import { CatalogLookupService } from '../../catalog/index.js';
 import { TheaterScopeService } from '../../rbac/index.js';
 import { VenueLookupService } from '../../venues/index.js';
+import { SHOW_CANCELLED } from '../constants/show-events.js';
 import { releaseProblems } from '../domain/release-date.js';
 import { priceProblems } from '../domain/show-prices.js';
 import {
@@ -48,6 +50,7 @@ export class ShowService {
     private readonly scopes: TheaterScopeService,
     private readonly venues: VenueLookupService,
     private readonly catalog: CatalogLookupService,
+    private readonly outbox: OutboxService,
     config: ConfigService<Env, true>,
   ) {
     this.cleaningBufferMinutes = config.get('SHOW_CLEANING_BUFFER_MINUTES', {
@@ -289,8 +292,8 @@ export class ShowService {
   }
 
   /**
-   * Cancels a show that has not finished. This only records the state and frees the
-   * screen's slot; refunding every booking arrives with the refunds milestone.
+   * Cancels a show that has not finished: records the state, frees the screen's slot and
+   * emits `show.cancelled`, from which the refunds module refunds every paid booking.
    */
   async cancel(
     actor: AuditActor,
@@ -322,6 +325,12 @@ export class ShowService {
         before: { status: current.status },
         after: { status: show.status, reason: dto.reason ?? null },
         ip,
+      });
+      // Refunding every booking is the refunds module's job, done from this event.
+      await this.outbox.add(tx, {
+        type: SHOW_CANCELLED,
+        aggregateId: id,
+        data: { showId: id, reason: dto.reason ?? null },
       });
       return toShowDto(show);
     });

@@ -5,6 +5,7 @@ import { ErrorCode } from '../../../common/errors/error-codes.js';
 import type { Env } from '../../../config/env.validation.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { PaymentService } from '../../payments/index.js';
 import { PricingService } from '../../pricing/index.js';
 import { holdExpiry, newBookingReference } from '../domain/hold.js';
 import type { BookingDto, CreateBookingDto } from '../dto/booking.dto.js';
@@ -12,6 +13,7 @@ import { BOOKING_INCLUDE, toBookingDto } from '../dto/booking.mapper.js';
 import { BookingExpiryScheduler } from '../queues/booking-expiry.scheduler.js';
 import { SeatClaimRepository } from '../repositories/seat-claim.repository.js';
 import { isOpenCheckoutViolation } from '../utils/violations.js';
+import { BookingConfirmationService } from './booking-confirmation.service.js';
 import { BookingExpiryService } from './booking-expiry.service.js';
 
 /**
@@ -28,21 +30,50 @@ export class BookingCheckoutService {
     private readonly claims: SeatClaimRepository,
     private readonly expiry: BookingExpiryService,
     private readonly scheduler: BookingExpiryScheduler,
+    private readonly payments: PaymentService,
+    private readonly confirmation: BookingConfirmationService,
   ) {}
 
   async create(customerId: string, dto: CreateBookingDto): Promise<BookingDto> {
     const now = new Date();
-    let booking: BookingDto;
+    let held: HeldBooking;
     try {
-      booking = await this.prisma.$transaction((tx) =>
+      held = await this.prisma.$transaction((tx) =>
         this.createIn(tx, customerId, dto, now),
       );
     } catch (error) {
       if (isOpenCheckoutViolation(error)) throw openCheckoutError();
       throw error;
     }
-    await this.scheduler.scheduleExpiry(booking.id, booking.heldUntil);
-    return booking;
+
+    // The gateway is called after the seats are safely held, never inside the transaction.
+    if (held.totalAmount === 0) {
+      await this.confirmation.confirmFree(held.id);
+    } else {
+      try {
+        await this.payments.initiateForBooking({
+          bookingId: held.id,
+          customerId,
+          amount: held.totalAmount,
+          receipt: held.reference,
+        });
+      } catch (error) {
+        // No way to pay: do not leave the seats stuck for ten minutes.
+        await this.expiry.release(
+          this.prisma,
+          held.id,
+          'Payment provider unavailable',
+        );
+        throw error;
+      }
+      await this.scheduler.scheduleExpiry(held.id, held.heldUntil);
+    }
+
+    const row = await this.prisma.booking.findUniqueOrThrow({
+      where: { id: held.id },
+      include: BOOKING_INCLUDE,
+    });
+    return toBookingDto(row, new Date());
   }
 
   private async createIn(
@@ -50,7 +81,7 @@ export class BookingCheckoutService {
     customerId: string,
     dto: CreateBookingDto,
     now: Date,
-  ): Promise<BookingDto> {
+  ): Promise<HeldBooking> {
     const show = await tx.show.findFirst({
       where: {
         id: dto.showId,
@@ -169,7 +200,7 @@ export class BookingCheckoutService {
         taxAmount: breakdown.taxAmount,
         totalAmount: breakdown.totalAmount,
       },
-      select: { id: true },
+      select: { id: true, reference: true },
     });
 
     const categoryOf = new Map(seats.map((s) => [s.id, s.seatCategoryId]));
@@ -195,12 +226,20 @@ export class BookingCheckoutService {
       );
     }
 
-    const row = await tx.booking.findUniqueOrThrow({
-      where: { id: booking.id },
-      include: BOOKING_INCLUDE,
-    });
-    return toBookingDto(row, now);
+    return {
+      id: booking.id,
+      reference: booking.reference,
+      heldUntil,
+      totalAmount: breakdown.totalAmount,
+    };
   }
+}
+
+interface HeldBooking {
+  id: string;
+  reference: string;
+  heldUntil: Date;
+  totalAmount: number;
 }
 
 const openCheckoutError = (bookingId?: string) =>

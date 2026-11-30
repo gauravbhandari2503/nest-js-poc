@@ -16,9 +16,11 @@ import { BookingModule } from './modules/booking/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
 import { IdentityModule } from './modules/identity/index.js';
 import { MembershipsModule } from './modules/memberships/index.js';
+import { PaymentsModule } from './modules/payments/index.js';
 import { PricingModule } from './modules/pricing/index.js';
 import { ShowsModule } from './modules/shows/index.js';
 import { VenuesModule } from './modules/venues/index.js';
+import { RefundsModule } from './modules/refunds/index.js';
 import { RbacModule } from './modules/rbac/index.js';
 import type { Env } from './config/env.validation.js';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter.js';
@@ -73,7 +75,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PricingModule,
     ShowsModule,
     MembershipsModule,
+    PaymentsModule,
     BookingModule,
+    RefundsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

@@ -33,11 +33,13 @@ describe('outbox', () => {
   const dispatcherWith = (
     type: string,
     handle: (m: OutboxMessage) => Promise<void>,
+    /** Event types this dispatcher may claim; only the test's own, so parallel files cannot interfere. */
+    claim: readonly string[] = [type],
   ) => {
     const registry = new OutboxHandlerRegistry();
     registry.register({ types: [type], handle });
     // PrismaService extends PrismaClient, so the test client stands in for it.
-    return new OutboxDispatcher(prisma as never, registry);
+    return new OutboxDispatcher(prisma as never, registry, claim);
   };
 
   const rowOf = (type: string) =>
@@ -145,7 +147,10 @@ describe('outbox', () => {
       outbox.add(tx, { type, aggregateId: 'x', data: {} }),
     );
 
-    await dispatcherWith('some.other.type', async () => {}).dispatchBatch();
+    // A handler exists, but for another type: this one is claimed and finds nobody.
+    await dispatcherWith('some.other.type', async () => {}, [
+      type,
+    ]).dispatchBatch();
 
     const row = await rowOf(type);
     expect(row.processedAt).toBeNull();
