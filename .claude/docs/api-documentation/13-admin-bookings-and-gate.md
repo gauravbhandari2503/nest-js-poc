@@ -14,6 +14,7 @@ interface StaffBooking {
   customer: { fullName };            // no email or phone
   show: { id; startsAt; movieTitle; theaterName; screenName };
   seats: string[];                   // ["A1","A2"]
+  food: { name: string; quantity: number; slot: 'PRE_INTERVAL' | 'POST_INTERVAL' }[];   // what to bring and when; no prices
   seatsSubtotal; discountAmount; foodSubtotal; taxAmount; totalAmount; paidAmount; refundedAmount;   // paise
   createdAt; confirmedAt: string | null;
 }
@@ -31,7 +32,7 @@ Same list and `GET /:id`, across all companies, plus `companyId?` filter. Each r
 ## Scan a ticket · `POST /v1/admin/tickets/verify` · `ticket.verify`
 Body `{ qrPayload: string, employeeId?: string }`: the text read from the QR. `employeeId` is who scanned (letters, digits, `_ . -`, ≤ 40); it defaults to the logged-in staff member's own id.
 
-→ **200** `{ valid: true, ticketId, usedAt, usedByEmployeeId, booking: { reference, customerName, movieTitle, theaterName, screenName, startsAt, seats } }`. The ticket is marked used by this call.
+→ **200** `{ valid: true, ticketId, usedAt, usedByEmployeeId, booking: { reference, customerName, movieTitle, theaterName, screenName, startsAt, seats, food } }` (`food` is what the theater should bring). The ticket is marked used by this call.
 
 | Error | Meaning |
 | --- | --- |

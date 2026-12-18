@@ -12,6 +12,9 @@ export const envSchema = z
     FRONTEND_ORIGIN: z.url(),
 
     DATABASE_URL: z.string().min(1),
+    // Connections each process keeps open at most. Postgres allows 100 in all by default: with
+    // several API and worker processes (or many parallel test files) keep this small.
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.string().min(1),
 
     JWT_ACCESS_SECRET: z.string().min(32),
@@ -33,6 +36,26 @@ export const envSchema = z
     SEED_ADMIN_PASSWORD: z.string().min(12).optional(),
 
     BOOKING_HOLD_MINUTES: z.coerce.number().int().positive().default(10),
+    // Where uploads (movie posters and banners) are kept. `local` stores files on this
+    // machine's disk and serves them from this backend: nothing else to run, meant for
+    // development. `s3` uses S3 or any S3-compatible service (below); with `s3` and no keys
+    // the app still runs and the upload routes answer 503.
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('s3'),
+    LOCAL_STORAGE_DIR: z.string().min(1).default('./storage'),
+    // How browsers reach this backend: the base of `local` upload and picture addresses.
+    STORAGE_LOCAL_BASE_URL: z.url().optional(),
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().min(1).default('us-east-1'),
+    S3_BUCKET: z.string().min(1).default('bmt-media'),
+    S3_ACCESS_KEY: z.string().min(1).optional(),
+    S3_SECRET_KEY: z.string().min(1).optional(),
+    // Where customers load files from. Defaults to `<S3_ENDPOINT>/<S3_BUCKET>`.
+    S3_PUBLIC_BASE_URL: z.url().optional(),
+    S3_FORCE_PATH_STYLE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+
     // A customer can ask for a refund up to this many hours before the show starts.
     REFUND_CUTOFF_HOURS: z.coerce.number().int().min(0).default(4),
     SHOW_CLEANING_BUFFER_MINUTES: z.coerce.number().int().min(0).default(15),

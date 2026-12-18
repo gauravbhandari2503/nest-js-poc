@@ -251,7 +251,7 @@ Seeded system roles: `COMPANY_OWNER` (all company-level permissions), `MAINTENAN
 | `is_active` | bool | Broken seats are deactivated, not deleted; existing bookings keep their reference |
 | | | U `(screen_id, row_label, seat_number)` |
 
-**`movies`** — global catalog, super-admin owned: `id`, `title`, `description`, `duration_minutes` int, `language`, `certification`, `genres` text[], `release_date`, `poster_key` text null (MinIO object key, later), `deleted_at`. Index: `GIN (genres)`; `title` trigram index for search (`pg_trgm`).
+**`movies`** — global catalog, super-admin owned: `id`, `title`, `description`, `duration_minutes` int, `language`, `certification`, `genres` text[], `release_date`, `poster_key` text null and `banner_key` text null (object keys in S3/MinIO, `movies/<id>/<kind>-<random>.<ext>`), `trailer_url` text null (canonical YouTube watch URL), `deleted_at`. Index: `GIN (genres)`; `title` trigram index for search (`pg_trgm`).
 
 **`shows`** — one screening.
 

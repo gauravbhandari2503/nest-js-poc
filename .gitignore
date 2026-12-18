@@ -51,6 +51,9 @@ razor-pay.md
 .temp
 .tmp
 
+# Uploaded files with STORAGE_DRIVER=local (development)
+/storage/
+
 # Runtime data
 pids
 *.pid

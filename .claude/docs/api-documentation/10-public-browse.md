@@ -22,8 +22,14 @@ Cities with at least one bookable theater, by name. → page of `{ id, name, sta
 
 ```json
 { "id": "uuid", "title": "Dune", "description": "...", "durationMinutes": 155,
-  "language": "English", "certification": "UA", "genres": ["Sci-fi"], "releaseDate": "2026-12-25" }
+  "language": "English", "certification": "UA", "genres": ["Sci-fi"], "releaseDate": "2026-12-25",
+  "posterUrl": "https://…/movies/<id>/poster-3fa9c1d27b0e.jpg",   // null if none was uploaded: show a placeholder
+  "bannerUrl": "https://…/movies/<id>/banner-91bb02c4d5aa.webp",  // wide picture for the movie page; null if none
+  "trailerUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",    // null if none
+  "trailerEmbedUrl": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" }   // put in an iframe src
 ```
+
+**Movie page.** Show `bannerUrl` (or the poster) at the top, and a play button that opens `trailerEmbedUrl` in an `<iframe allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen>`. If `trailerEmbedUrl` is `null`, hide the button. Image addresses are stable per file (a new upload gets a new address), so they can be cached for a long time.
 
 ## GET `/v1/public/movies/:id`
 Same movie object. `404` once the movie is removed from the catalog.
@@ -48,7 +54,7 @@ One day's bookable shows in a city, grouped by theater.
           "id": "uuid",
           "startsAt": "2026-12-25T04:30:00.000Z", "endsAt": "2026-12-25T07:15:00.000Z",
           "screen": { "id": "uuid", "name": "Audi 1" },
-          "movie": { "id": "uuid", "title": "Dune", "language": "English", "certification": "UA", "durationMinutes": 155 },
+          "movie": { "id": "uuid", "title": "Dune", "language": "English", "certification": "UA", "durationMinutes": 155, "posterUrl": "https://…" },
           "prices": [ { "seatCategoryId": "uuid", "seatCategoryName": "Silver", "price": 15000 } ],
           "fromPrice": 15000
         }
@@ -83,5 +89,8 @@ One show for the details page.
 - A **cancelled or started** show still returns `200` (`status`, `bookable: false`) so an old link can say what happened. A show of a deleted theater or a suspended company is `404`, as is an unknown id (`422` if the id is not a UUID).
 - Show the `policy` to the customer before they book.
 
-## Not available yet
-The seat map (`/shows/:id/seats`), the food menu and a company's membership offers come with booking and later milestones.
+## Related customer endpoints
+- The seat map: `GET /v1/public/shows/:id/seats` ([11-booking.md](11-booking.md)).
+- The food menu at a show: `GET /v1/public/shows/:id/food` ([15-food.md](15-food.md)).
+- A company's membership plans: `GET /v1/public/companies/:companyId/membership-offers` ([16-membership-purchase.md](16-membership-purchase.md)); use `company.id` from the show details.
+- Movie posters, banners and trailers are fields of every movie object above ([03-platform-catalog.md](03-platform-catalog.md) explains how they are set).

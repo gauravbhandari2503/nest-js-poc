@@ -13,5 +13,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    // Each test file opens its own pools against one Postgres (100 connections, shared with
+    // the dev servers): more than this at once runs the database out of connections.
+    maxWorkers: 8,
   },
 });

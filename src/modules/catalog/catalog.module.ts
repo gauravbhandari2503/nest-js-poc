@@ -9,6 +9,7 @@ import { PublicCatalogQueries } from './queries/public-catalog.queries.js';
 import { PlatformCatalogQueries } from './queries/platform-catalog.queries.js';
 import { CatalogLookupService } from './services/catalog-lookup.service.js';
 import { CityService } from './services/city.service.js';
+import { MovieMediaService } from './services/movie-media.service.js';
 import { MovieService } from './services/movie.service.js';
 
 @Module({
@@ -22,6 +23,7 @@ import { MovieService } from './services/movie.service.js';
   providers: [
     CityService,
     MovieService,
+    MovieMediaService,
     PlatformCatalogQueries,
     AdminCatalogQueries,
     PublicCatalogQueries,

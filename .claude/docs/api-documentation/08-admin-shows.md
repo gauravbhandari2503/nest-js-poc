@@ -53,7 +53,7 @@ Timing only (a new `startsAt` must also respect the movie's release date); at le
 Replaces the whole price list, same rules as create. Allowed while bookings exist (a booking keeps the prices it was made with; only later buyers see the new ones). → `Show`. `409 INVALID_STATE_TRANSITION` for a cancelled, completed or started show.
 
 ## POST `/v1/admin/shows/:id/cancellation`
-Optional body `{ reason? }` (≤500, kept in the audit log). → **200** `Show` with `status: "CANCELLED"`. The slot becomes free for a new show. `409 INVALID_STATE_TRANSITION` if already cancelled or ended. Refunding the bookings of a cancelled show is not wired yet (comes with the refunds milestone).
+Optional body `{ reason? }` (≤500, kept in the audit log). → **200** `Show` with `status: "CANCELLED"`. The slot becomes free for a new show. `409 INVALID_STATE_TRANSITION` if already cancelled or ended. Cancelling also **cancels and fully refunds every paid booking** for the show within moments (customers are emailed, tickets stop working, seats are released, unpaid holds are dropped): see [14-refunds.md](14-refunds.md). Warn the owner before they confirm.
 
 ---
 

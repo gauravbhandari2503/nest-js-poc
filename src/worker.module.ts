@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CoreModule } from './core.module.js';
 import { BookingJobsModule } from './modules/booking/index.js';
+import { LedgerJobsModule } from './modules/ledger/index.js';
+import { MembershipsJobsModule } from './modules/memberships/index.js';
 import { RefundsJobsModule } from './modules/refunds/index.js';
 import { IdentityJobsModule } from './modules/identity/index.js';
 import { RbacJobsModule } from './modules/rbac/index.js';
@@ -16,6 +18,8 @@ import { OutboxModule } from './infra/outbox/outbox.module.js';
     RbacJobsModule,
     BookingJobsModule,
     RefundsJobsModule,
+    MembershipsJobsModule,
+    LedgerJobsModule,
   ],
   providers: [OutboxDispatcher],
 })

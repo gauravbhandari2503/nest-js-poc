@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DomainError } from '../../../common/errors/domain-error.js';
 import { ErrorCode } from '../../../common/errors/error-codes.js';
@@ -40,18 +40,68 @@ interface RazorpayWebhook {
  * proof alone is enough to settle the payment, and both end in the same idempotent step.
  */
 @Injectable()
-export class RazorpayGateway extends PaymentGateway {
+export class RazorpayGateway
+  extends PaymentGateway
+  implements OnApplicationBootstrap
+{
   readonly name = 'razorpay';
   private readonly logger = new Logger(RazorpayGateway.name);
   private readonly keyId: string | undefined;
   private readonly keySecret: string | undefined;
   private readonly webhookSecret: string | undefined;
+  private readonly selected: boolean;
 
   constructor(config: ConfigService<Env, true>) {
     super();
+    this.selected =
+      config.get('PAYMENT_PROVIDER', { infer: true }) === 'razorpay';
     this.keyId = config.get('RAZORPAY_KEY_ID', { infer: true });
     this.keySecret = config.get('RAZORPAY_KEY_SECRET', { infer: true });
     this.webhookSecret = config.get('RAZORPAY_WEBHOOK_SECRET', { infer: true });
+  }
+
+  /**
+   * When Razorpay is the configured provider, checks the keys once at startup and says so in
+   * the log if they are refused. Without it, rotated or mistyped keys only show up as a
+   * generic "payment provider unavailable" the first time someone books. Never stops the app.
+   */
+  onApplicationBootstrap(): void {
+    // In the background: Razorpay takes about six seconds to refuse bad keys, and the app
+    // should not wait for that to start.
+    if (this.selected) void this.checkKeys();
+  }
+
+  /** The key check itself; public so tests can wait for it. */
+  async checkKeys(): Promise<void> {
+    if (!this.keyId || !this.keySecret) {
+      this.logger.error(
+        'PAYMENT_PROVIDER=razorpay but RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not set: bookings will fail with 502',
+      );
+      return;
+    }
+    try {
+      const response = await fetch(`${ORDERS_URL}?count=1`, {
+        headers: { authorization: this.authorization() },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (response.status === 401) {
+        this.logger.error(
+          `Razorpay REJECTED the configured keys (${this.keyId}): 401 Authentication failed. ` +
+            'Bookings will fail with 502 PAYMENT_PROVIDER_UNAVAILABLE until RAZORPAY_KEY_ID and ' +
+            'RAZORPAY_KEY_SECRET are replaced with current keys from the Razorpay dashboard.',
+        );
+      } else if (!response.ok) {
+        this.logger.warn(
+          `Razorpay answered ${response.status} to the startup key check`,
+        );
+      } else {
+        this.logger.log(`Razorpay keys accepted (${this.keyId})`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Could not reach Razorpay to check the keys: ${String(error)}`,
+      );
+    }
   }
 
   async createOrder(input: GatewayOrderInput): Promise<GatewayOrder> {

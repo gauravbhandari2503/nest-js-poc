@@ -30,6 +30,7 @@ export const STAFF_BOOKING_INCLUDE = {
     where: { status: { in: ['HELD', 'SOLD'] } },
     include: { seat: { select: { rowLabel: true, seatNumber: true } } },
   },
+  foodLines: { orderBy: [{ slot: 'asc' }, { name: 'asc' }] },
 } satisfies Prisma.BookingInclude;
 
 export type StaffBookingRow = Prisma.BookingGetPayload<{
@@ -52,6 +53,11 @@ export const toStaffBookingDto = (
     screenName: row.show.screen.name,
   },
   seats: row.seats.map((s) => `${s.seat.rowLabel}${s.seat.seatNumber}`).sort(),
+  food: row.foodLines.map((line) => ({
+    name: line.name,
+    quantity: line.quantity,
+    slot: line.slot,
+  })),
   seatsSubtotal: row.seatsSubtotal,
   discountAmount: row.discountAmount,
   foodSubtotal: row.foodSubtotal,

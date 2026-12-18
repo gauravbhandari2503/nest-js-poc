@@ -31,6 +31,33 @@ export class PaymentService {
     },
     db: Db = this.prisma,
   ): Promise<PaymentOrderDto> {
+    return this.initiate({ kind: 'BOOKING', ...input }, db);
+  }
+
+  /** The same for buying a membership: the order is for the plan's price plus tax. */
+  async initiateForMembership(
+    input: {
+      customerMembershipId: string;
+      customerId: string;
+      amount: number;
+      receipt: string;
+    },
+    db: Db = this.prisma,
+  ): Promise<PaymentOrderDto> {
+    return this.initiate({ kind: 'MEMBERSHIP', ...input }, db);
+  }
+
+  private async initiate(
+    input: {
+      kind: 'BOOKING' | 'MEMBERSHIP';
+      bookingId?: string;
+      customerMembershipId?: string;
+      customerId: string;
+      amount: number;
+      receipt: string;
+    },
+    db: Db,
+  ): Promise<PaymentOrderDto> {
     let order;
     try {
       order = await this.gateway.createOrder({
@@ -47,8 +74,9 @@ export class PaymentService {
     }
     const payment = await db.payment.create({
       data: {
-        kind: 'BOOKING',
+        kind: input.kind,
         bookingId: input.bookingId,
+        customerMembershipId: input.customerMembershipId,
         customerId: input.customerId,
         amount: input.amount,
         currency: 'INR',

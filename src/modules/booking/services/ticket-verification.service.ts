@@ -52,6 +52,7 @@ export class TicketVerificationService {
                 seat: { select: { rowLabel: true, seatNumber: true } },
               },
             },
+            foodLines: { orderBy: [{ slot: 'asc' }, { name: 'asc' }] },
           },
         },
       },
@@ -113,6 +114,11 @@ export class TicketVerificationService {
         seats: booking.seats
           .map((s) => `${s.seat.rowLabel}${s.seat.seatNumber}`)
           .sort(),
+        food: booking.foodLines.map((line) => ({
+          name: line.name,
+          quantity: line.quantity,
+          slot: line.slot,
+        })),
       },
     };
   }

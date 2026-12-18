@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
@@ -14,7 +15,7 @@ import type { Env } from './config/env.validation.js';
 
 async function bootstrap() {
   const certDir = join(process.cwd(), 'certs');
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     instrument: ObserveInstrument,
     bufferLogs: true,
     // Webhook signatures are checked over the exact bytes the gateway sent.
@@ -34,6 +35,24 @@ async function bootstrap() {
       contentSecurityPolicy: false,
     }),
   );
+  // Development storage: pictures uploaded with STORAGE_DRIVER=local are served from here.
+  if (config.get('STORAGE_DRIVER', { infer: true }) === 'local') {
+    app.useStaticAssets(
+      resolve(config.get('LOCAL_STORAGE_DIR', { infer: true })),
+      {
+        prefix: '/media/',
+        index: false,
+        dotfiles: 'deny',
+        maxAge: '30d',
+        immutable: true,
+        // Pictures are loaded by the frontend from another origin.
+        setHeaders: (res) => {
+          res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+          res.setHeader('Access-Control-Allow-Origin', '*');
+        },
+      },
+    );
+  }
   app.enableCors({
     origin: config.get('FRONTEND_ORIGIN', { infer: true }),
     credentials: true,

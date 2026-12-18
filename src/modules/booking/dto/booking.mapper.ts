@@ -21,6 +21,13 @@ export const BOOKING_INCLUDE = {
     },
   },
   payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+  foodLines: { orderBy: [{ slot: 'asc' }, { name: 'asc' }] },
+  customerMembership: {
+    select: {
+      id: true,
+      offer: { select: { plan: { select: { name: true } } } },
+    },
+  },
 } satisfies Prisma.BookingInclude;
 
 export type BookingRow = Prisma.BookingGetPayload<{
@@ -54,6 +61,21 @@ export const toBookingDto = (row: BookingRow, now: Date): BookingDto => ({
       discountAmount: s.discountAmount,
       taxAmount: s.taxAmount,
     })),
+  membership: row.customerMembership
+    ? {
+        id: row.customerMembership.id,
+        planName: row.customerMembership.offer.plan.name,
+        discountBps: row.discountBps,
+      }
+    : null,
+  food: row.foodLines.map((line) => ({
+    foodItemId: line.foodItemId,
+    name: line.name,
+    quantity: line.quantity,
+    unitPrice: line.unitPrice,
+    slot: line.slot,
+    taxAmount: line.taxAmount,
+  })),
   payment: row.payments[0]
     ? {
         id: row.payments[0].id,

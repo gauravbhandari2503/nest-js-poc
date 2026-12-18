@@ -24,3 +24,21 @@ interface AuditLog {
 }
 ```
 `before`/`after` shapes depend on the entity: render as JSON.
+
+## Modules and actions you will see
+Useful for the `module` and `action` filters. All are written inside the same transaction as the change.
+
+| `module` | `action` |
+| --- | --- |
+| `companies` | `company.onboarded`, `company.updated`, `company.policy_updated`, `company.registration_fee_recorded`, `company.owner_invitation_resent` |
+| `rbac` | `staff.invited`, `staff.invitation_accepted`, `staff.invitation_resent`, `staff.updated`, `staff.deactivated`, `staff.reactivated` (and role changes) |
+| `venues` | `theater.created|updated|deleted`, `screen.created|updated|deleted`, `screen.layout_replaced`, `seat_category.created|updated|deleted` |
+| `catalog` | `city.created|updated`, `movie.created|updated|deleted`, `movie.image_set`, `movie.image_removed` |
+| `shows` | `show.created`, `show.updated`, `show.prices_replaced`, `show.cancelled` |
+| `food` | `food_item.created|updated|deleted` |
+| `memberships` | `membership_plan.created|updated`, `membership_offer.opted_in|opted_in_again|price_changed|activated|deactivated`, `membership_opt_out.requested|approved|rejected` |
+| `pricing` | `tax_rate.added` |
+| `refunds` | `refund_request.approved`, `refund_request.rejected` |
+| `ledger` | `settlement.recorded`, `ledger.adjusted` |
+
+Customer actions (bookings, payments, memberships bought) are not audit entries: they are the records themselves.

@@ -35,6 +35,12 @@ export class StaffBookingDto {
     screenName: string;
   };
   seats: string[];
+  /** What the theater should bring, and when. Fulfilled by hand; nothing is tracked. */
+  food: {
+    name: string;
+    quantity: number;
+    slot: 'PRE_INTERVAL' | 'POST_INTERVAL';
+  }[];
   seatsSubtotal: number;
   discountAmount: number;
   foodSubtotal: number;

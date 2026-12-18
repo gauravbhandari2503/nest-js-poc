@@ -6,6 +6,8 @@ export class PaymentDto {
   kind: 'BOOKING' | 'MEMBERSHIP';
   /** The booking this pays for; null for a membership. */
   bookingId: string | null;
+  /** The membership this pays for; null for a booking. */
+  customerMembershipId: string | null;
   /** Paise. */
   amount: number;
   currency: string;

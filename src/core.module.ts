@@ -7,6 +7,7 @@ import { ClsModule, ClsService } from 'nestjs-cls';
 import { LoggerModule } from 'nestjs-pino';
 import { type Env, validateEnv } from './config/env.validation.js';
 import { MailModule } from './infra/mail/mail.module.js';
+import { StorageModule } from './infra/storage/storage.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { RedisModule } from './infra/redis/redis.module.js';
 
@@ -49,6 +50,7 @@ import { RedisModule } from './infra/redis/redis.module.js';
     RedisModule,
     PrismaModule,
     MailModule,
+    StorageModule,
   ],
 })
 export class CoreModule {}

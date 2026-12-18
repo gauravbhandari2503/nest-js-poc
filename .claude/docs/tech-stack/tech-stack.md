@@ -24,7 +24,7 @@ All choices below are final for v1; anything marked "later" is added in the phas
 | API docs | `@nestjs/swagger` + CLI plugin | `/docs` and `/docs-json` |
 | Security | `helmet`, `@nestjs/throttler` (Redis store) | CORS restricted to the frontend origin |
 | Health | `@nestjs/terminus` | `GET /v1/health` checks Postgres and Redis |
-| File storage (later) | MinIO, S3-compatible | Movie posters |
+| File storage | Local disk served by the backend (dev, `STORAGE_DRIVER=local`) / any S3-compatible service via the AWS SDK (production) | Movie posters and banners (browser uploads with signed URLs). Trailers are YouTube links |
 | Payments (later) | Stripe or Razorpay test mode | Webhooks + idempotency |
 | Testing | Vitest, `@nestjs/testing`, `supertest`, `vitest-mock-extended` | Separate test database (`book_my_ticket_test`), migrated with `pnpm prisma:migrate:test` and seeded with `pnpm prisma:seed:test` |
 | Code quality | oxlint, Prettier, Husky + lint-staged | Lint and format on commit |

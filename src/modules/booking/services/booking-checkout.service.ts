@@ -5,6 +5,8 @@ import { ErrorCode } from '../../../common/errors/error-codes.js';
 import type { Env } from '../../../config/env.validation.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { soldAtTheater } from '../../food/index.js';
+import { MembershipLookupService } from '../../memberships/index.js';
 import { PaymentService } from '../../payments/index.js';
 import { PricingService } from '../../pricing/index.js';
 import { holdExpiry, newBookingReference } from '../domain/hold.js';
@@ -32,6 +34,7 @@ export class BookingCheckoutService {
     private readonly scheduler: BookingExpiryScheduler,
     private readonly payments: PaymentService,
     private readonly confirmation: BookingConfirmationService,
+    private readonly memberships: MembershipLookupService,
   ) {}
 
   async create(customerId: string, dto: CreateBookingDto): Promise<BookingDto> {
@@ -97,7 +100,9 @@ export class BookingCheckoutService {
       },
       include: {
         prices: true,
-        screen: { select: { theater: { select: { company: true } } } },
+        screen: {
+          select: { theaterId: true, theater: { select: { company: true } } },
+        },
       },
     });
     if (!show) throw new DomainError(ErrorCode.NotFound, 'Show not found');
@@ -168,14 +173,26 @@ export class BookingCheckoutService {
     });
     if (open) throw openCheckoutError(open.id);
 
+    // The customer's membership with this company, if one is in force, discounts the seats.
+    const membership = await this.memberships.activeDiscount(
+      customerId,
+      show.companyId,
+      now,
+      tx,
+    );
+    const menu = await this.foodLines(tx, show, dto);
     const { breakdown, rates } = await this.pricing.price(
       {
         seats: seats.map((s) => ({
           seatId: s.id,
           listPrice: priceOf.get(s.seatCategoryId)!,
         })),
-        food: [],
-        discountBps: 0, // membership discount arrives with milestone 6
+        food: menu.map((line) => ({
+          foodItemId: line.foodItemId,
+          unitPrice: line.unitPrice,
+          quantity: line.quantity,
+        })),
+        discountBps: membership?.discountBps ?? 0,
       },
       now,
       tx,
@@ -193,6 +210,8 @@ export class BookingCheckoutService {
         showId: show.id,
         customerId,
         heldUntil,
+        customerMembershipId: membership?.customerMembershipId ?? null,
+        discountBps: membership?.discountBps ?? 0,
         commissionBps: company.salesCommissionBps,
         seatsSubtotal: breakdown.seatsSubtotal,
         discountAmount: breakdown.discountAmount,
@@ -226,12 +245,79 @@ export class BookingCheckoutService {
       );
     }
 
+    if (menu.length > 0) {
+      await tx.bookingFoodLine.createMany({
+        // `breakdown.food` is in the same order as `menu`, so line i is menu item i.
+        data: menu.map((line, i) => ({
+          bookingId: booking.id,
+          foodItemId: line.foodItemId,
+          name: line.name,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          slot: line.slot,
+          taxRateBps: rates.FOOD,
+          taxAmount: breakdown.food[i]!.tax,
+        })),
+      });
+    }
+
     return {
       id: booking.id,
       reference: booking.reference,
       heldUntil,
       totalAmount: breakdown.totalAmount,
     };
+  }
+
+  /**
+   * The food on the booking, checked against the menu: each item must be live, on sale, and
+   * sold at this show's theater. Names and prices are copied so later menu changes never
+   * touch the booking.
+   */
+  private async foodLines(
+    tx: Prisma.TransactionClient,
+    show: { companyId: string; screen: { theaterId: string } },
+    dto: CreateBookingDto,
+  ) {
+    const wanted = dto.food ?? [];
+    if (wanted.length === 0) return [];
+    const items = await tx.foodItem.findMany({
+      where: {
+        id: { in: wanted.map((line) => line.foodItemId) },
+        companyId: show.companyId,
+        deletedAt: null,
+        isAvailable: true,
+      },
+    });
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const problems = wanted.flatMap((line, i) => {
+      const item = byId.get(line.foodItemId);
+      return item && soldAtTheater(item.theaterId, show.screen.theaterId)
+        ? []
+        : [
+            {
+              field: `food.${i}.foodItemId`,
+              message: "is not on the menu of this show's theater",
+            },
+          ];
+    });
+    if (problems.length > 0) {
+      throw new DomainError(
+        ErrorCode.ValidationFailed,
+        'Request validation failed',
+        { errors: problems },
+      );
+    }
+    return wanted.map((line) => {
+      const item = byId.get(line.foodItemId)!;
+      return {
+        foodItemId: item.id,
+        name: item.name,
+        unitPrice: item.price,
+        quantity: line.quantity,
+        slot: line.slot,
+      };
+    });
   }
 }
 

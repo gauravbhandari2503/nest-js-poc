@@ -9,6 +9,7 @@ import {
   pageQueryLimit,
 } from '../../../common/utils/pagination/index.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../../infra/storage/object-storage.js';
 import { istDateOf, istDayWindow } from '../domain/india-time.js';
 import type {
   ListPublicMoviesQueryDto,
@@ -32,7 +33,12 @@ export const PUBLIC_SHOW_LIST_CAP = 1000;
 /** Shows and movies for customers (no login). Never exposes commissions, staff or bookings. */
 @Injectable()
 export class PublicShowQueries {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ObjectStorage,
+  ) {}
+
+  private readonly urlOf = (key: string) => this.storage.publicUrl(key);
 
   /** Movies with at least one show a customer can still book in the city, by title. */
   async movies(query: ListPublicMoviesQueryDto): Promise<Page<PublicMovieDto>> {
@@ -56,7 +62,10 @@ export class PublicShowQueries {
       sortKey: row.title,
       id: row.id,
     }));
-    return { items: page.items.map(toPublicMovieDto), page: page.page };
+    return {
+      items: page.items.map((movie) => toPublicMovieDto(movie, this.urlOf)),
+      page: page.page,
+    };
   }
 
   /**
@@ -102,7 +111,7 @@ export class PublicShowQueries {
         },
         shows: [],
       };
-      group.shows.push(toPublicShowSummary(show));
+      group.shows.push(toPublicShowSummary(show, this.urlOf));
       byTheater.set(theater.id, group);
     }
     const theaters = [...byTheater.values()].sort((a, b) =>
@@ -128,6 +137,6 @@ export class PublicShowQueries {
       include: PUBLIC_SHOW_INCLUDE,
     });
     if (!show) throw new DomainError(ErrorCode.NotFound, 'Show not found');
-    return toPublicShowDto(show, new Date());
+    return toPublicShowDto(show, new Date(), this.urlOf);
   }
 }

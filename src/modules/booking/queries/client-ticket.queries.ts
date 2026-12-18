@@ -30,6 +30,7 @@ export class ClientTicketQueries {
           where: { status: 'SOLD' },
           include: { seat: { select: { rowLabel: true, seatNumber: true } } },
         },
+        foodLines: { orderBy: [{ slot: 'asc' }, { name: 'asc' }] },
       },
     });
     if (!booking?.ticket) {
@@ -48,6 +49,11 @@ export class ClientTicketQueries {
         screenName: booking.show.screen.name,
         startsAt: booking.show.startsAt,
         seats: booking.seats.map((s) => label(s.seat)).sort(),
+        food: booking.foodLines.map((line) => ({
+          name: line.name,
+          quantity: line.quantity,
+          slot: line.slot,
+        })),
       },
     };
   }
@@ -82,6 +88,7 @@ export class ClientTicketQueries {
                 seatCategory: { select: { name: true } },
               },
             },
+            foodLines: { orderBy: [{ slot: 'asc' }, { name: 'asc' }] },
           },
         },
       },
@@ -110,6 +117,13 @@ export class ClientTicketQueries {
           taxAmount: s.taxAmount,
         }))
         .sort((a, c) => a.label.localeCompare(c.label)),
+      foodLines: b.foodLines.map((line) => ({
+        name: line.name,
+        quantity: line.quantity,
+        slot: line.slot,
+        unitPrice: line.unitPrice,
+        taxAmount: line.taxAmount,
+      })),
       seatsSubtotal: b.seatsSubtotal,
       discountAmount: b.discountAmount,
       foodSubtotal: b.foodSubtotal,

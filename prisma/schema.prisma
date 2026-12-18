@@ -480,6 +480,8 @@ model Movie {
   genres          String[]
   releaseDate     DateTime  @map("release_date") @db.Date
   posterKey       String?   @map("poster_key")
+  bannerKey       String?   @map("banner_key")
+  trailerUrl      String?   @map("trailer_url")
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -819,6 +821,8 @@ model CustomerMembership {
   status                  MembershipStatus       @default(PENDING)
   startsAt                DateTime?              @map("starts_at") @db.Timestamptz(3)
   endsAt                  DateTime?              @map("ends_at") @db.Timestamptz(3)
+  /// The plan's length when it was bought: a later edit of the plan never changes it.
+  durationDays            Int                    @map("duration_days")
   discountBps             Int                    @map("discount_bps")
   pricePaid               Int                    @map("price_paid")
   taxAmount               Int                    @map("tax_amount")

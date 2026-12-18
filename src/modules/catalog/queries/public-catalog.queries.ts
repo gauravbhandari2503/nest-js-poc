@@ -9,6 +9,7 @@ import {
   pageQueryLimit,
 } from '../../../common/utils/pagination/index.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../../infra/storage/object-storage.js';
 import { toMovieDto } from '../dto/catalog.mapper.js';
 import type { MovieDto } from '../dto/movie.dto.js';
 import type {
@@ -19,7 +20,10 @@ import type {
 /** Catalog data for customers (no login). Nothing here exposes a company or a price. */
 @Injectable()
 export class PublicCatalogQueries {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: ObjectStorage,
+  ) {}
 
   /**
    * Cities a customer can book in: switched on, with at least one live theater of a company
@@ -54,6 +58,6 @@ export class PublicCatalogQueries {
       where: { id, deletedAt: null },
     });
     if (!movie) throw new DomainError(ErrorCode.NotFound, 'Movie not found');
-    return toMovieDto(movie);
+    return toMovieDto(movie, (key) => this.storage.publicUrl(key));
   }
 }

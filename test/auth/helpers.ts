@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { type INestApplication, Controller, Get } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import argon2 from 'argon2';
 import { PermissionsSyncService } from '../../src/modules/rbac/services/permissions-sync.service.js';
+import { ObjectStorage } from '../../src/infra/storage/object-storage.js';
+import { InMemoryObjectStorage } from '../storage/in-memory-object-storage.js';
 import { AppModule } from '../../src/app.module.js';
 import { Permission, SystemRole } from '../../src/common/auth/permissions.js';
 import {
@@ -16,7 +19,7 @@ import {
   MailService,
   type MailMessage,
 } from '../../src/infra/mail/mail.service.js';
-import { createCompany, uid } from '../db/helpers.js';
+import { createCompany } from '../db/helpers.js';
 
 /** A permissioned admin route, so the permission matrix can be tested before module 3 adds real ones. */
 @AdminApi()
@@ -47,8 +50,10 @@ export class CapturedMail extends MailService {
 export async function createApp(): Promise<{
   app: INestApplication;
   mail: CapturedMail;
+  storage: InMemoryObjectStorage;
 }> {
   const mail = new CapturedMail();
+  const storage = new InMemoryObjectStorage();
   const { ValidationPipe } = await import('@nestjs/common');
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
@@ -56,6 +61,9 @@ export async function createApp(): Promise<{
   })
     .overrideProvider(MailService)
     .useValue(mail)
+    // Uploads go to an in-memory fake: the tests need no storage server.
+    .overrideProvider(ObjectStorage)
+    .useValue(storage)
     // The boot check (permissions table equals code) is unit tested. Here it would only
     // fail apps that start while the seed tests briefly change the shared permissions table.
     .overrideProvider(PermissionsSyncService)
@@ -81,7 +89,7 @@ export async function createApp(): Promise<{
     }),
   );
   await app.init();
-  return { app, mail };
+  return { app, mail, storage };
 }
 
 export async function createAccount(
@@ -98,7 +106,7 @@ export async function createAccount(
   const user = await prisma.user.create({
     data: {
       kind,
-      email: `${kind.toLowerCase()}-${uid()}@test.local`,
+      email: `${kind.toLowerCase()}-${randomUUID()}@test.local`,
       fullName: 'Test User',
       status: options.status ?? 'ACTIVE',
       passwordHash:

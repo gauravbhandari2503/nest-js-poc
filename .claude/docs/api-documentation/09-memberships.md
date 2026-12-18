@@ -1,6 +1,6 @@
 # 09 · Memberships: plans and opt-in
 
-A **plan** is a template the super admin creates (name, duration, discount, benefits, suggested price). A company **opts in** to a plan with its own price. Customers buying memberships and the checkout discount come later; this page covers setting plans up.
+A **plan** is a template the super admin creates (name, duration, discount, benefits, suggested price). A company **opts in** to a plan with its own price. This page covers setting plans up; customers buying them and the checkout discount are in [16-membership-purchase.md](16-membership-purchase.md).
 
 **Opting in is a commitment.** The owner can switch a plan on or off and change its price, but cannot leave on their own: they send an **opt-out request** and the super admin approves or rejects it.
 

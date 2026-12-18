@@ -1,5 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
+import { MembershipsModule } from '../memberships/index.js';
 import { PaymentsModule } from '../payments/index.js';
 import { PricingModule } from '../pricing/index.js';
 import { AdminBookingsController } from './controllers/admin-bookings.controller.js';
@@ -31,6 +32,7 @@ import { BookingExpiryService } from './services/booking-expiry.service.js';
   imports: [
     PricingModule,
     PaymentsModule,
+    MembershipsModule,
     BullModule.registerQueue({ name: BOOKING_EXPIRY_QUEUE }),
   ],
   controllers: [

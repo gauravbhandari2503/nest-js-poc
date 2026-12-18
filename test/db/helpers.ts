@@ -8,11 +8,18 @@ export function createTestPrisma(): PrismaClient {
     // Guard: these tests insert and mutate data; never run them against the dev DB.
     throw new Error(`Refusing to run DB tests against ${url}`);
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  // A tiny pool: dozens of test files run at once against one Postgres (100 connections).
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, max: 2 }),
+  });
 }
 
 /** Unique suffix so test files can share one database without truncating it. */
-export const uid = () => randomUUID().slice(0, 8);
+/**
+ * 48 random bits. The shared test database keeps every row of every run, so a shorter id would
+ * eventually repeat (32 bits already gave a duplicate email about once in forty runs).
+ */
+export const uid = () => randomUUID().replace(/-/g, '').slice(0, 12);
 
 export const minutes = (base: Date, n: number) =>
   new Date(base.getTime() + n * 60_000);

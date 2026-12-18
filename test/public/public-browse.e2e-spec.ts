@@ -427,14 +427,18 @@ describe('public browse (HTTP, no login)', () => {
       const mine = items.filter((m) => [m1.id, m2.id].includes(m.id));
       expect(mine.map((m) => m.title)).toEqual([m1.title, m2.title]); // by title
       expect(Object.keys(mine[0]!).sort()).toEqual([
+        'bannerUrl',
         'certification',
         'description',
         'durationMinutes',
         'genres',
         'id',
         'language',
+        'posterUrl',
         'releaseDate',
         'title',
+        'trailerEmbedUrl',
+        'trailerUrl',
       ]);
     });
 

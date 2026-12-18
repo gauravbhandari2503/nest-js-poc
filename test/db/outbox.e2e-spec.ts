@@ -39,7 +39,7 @@ describe('outbox', () => {
     const registry = new OutboxHandlerRegistry();
     registry.register({ types: [type], handle });
     // PrismaService extends PrismaClient, so the test client stands in for it.
-    return new OutboxDispatcher(prisma as never, registry, claim);
+    return new OutboxDispatcher(prisma as never, registry).limitToTypes(claim);
   };
 
   const rowOf = (type: string) =>

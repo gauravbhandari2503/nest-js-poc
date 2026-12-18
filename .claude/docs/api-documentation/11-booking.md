@@ -26,7 +26,7 @@ Only `AVAILABLE` seats can be picked. `HELD` means someone is paying; it may fre
 
 Headers: `Authorization`, and **`Idempotency-Key: <uuid>`** (required). Retrying with the same key and body returns the same booking instead of creating another; make a new key for each new attempt.
 
-Body: `{ showId: uuid, seatIds: uuid[] }`: 1 to 10 seats, each once, all from this show's screen. → **201** `Booking`.
+Body: `{ showId: uuid, seatIds: uuid[], food?: [...] }`: 1 to 10 seats, each once, all from this show's screen; optional `food` lines ([15-food.md](15-food.md)). → **201** `Booking`. A customer's membership with the show's company is applied automatically ([16-membership-purchase.md](16-membership-purchase.md)).
 
 ```ts
 interface Booking {
@@ -35,6 +35,8 @@ interface Booking {
   heldUntil: string;                           // show a countdown to this
   show: { id; startsAt; movieTitle; theaterName; screenName };
   seats: { seatId; label; seatCategoryId; seatCategoryName; unitPrice; discountAmount; taxAmount }[];
+  membership: { id; planName; discountBps } | null;   // the membership whose discount was applied to the seats
+  food: { foodItemId; name; quantity; unitPrice; slot; taxAmount }[];   // empty when none
   payment: { id; provider; orderId; amount; currency; status: 'INITIATED' | 'SUCCEEDED' | 'FAILED' } | null;   // null only for a free booking
   seatsSubtotal: number; discountAmount: number; foodSubtotal: number; taxAmount: number;
   totalAmount: number;                         // seatsSubtotal - discountAmount + foodSubtotal + taxAmount

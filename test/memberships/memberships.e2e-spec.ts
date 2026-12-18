@@ -589,6 +589,7 @@ describe('memberships: plans, opt-in and opt-out (HTTP)', () => {
           status: 'ACTIVE',
           startsAt: new Date(Date.now() - 86_400_000),
           endsAt: new Date(Date.now() + 30 * 86_400_000),
+          durationDays: 30,
           discountBps: 1000,
           pricePaid: 79900,
           taxAmount: 14382,

@@ -15,6 +15,12 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import {
+  IMAGE_KINDS,
+  IMAGE_TYPES,
+  type ImageKind,
+  MAX_IMAGE_BYTES,
+} from '../domain/movie-media.js';
+import {
   CERTIFICATIONS,
   type Certification,
   GENRE_MAX_LENGTH,
@@ -36,6 +42,14 @@ export class MovieDto {
   genres: string[];
   /** `YYYY-MM-DD`. */
   releaseDate: string;
+  /** Tall poster for lists and cards; null until the super admin uploads one. */
+  posterUrl: string | null;
+  /** Wide picture for the top of the movie page; null until uploaded. */
+  bannerUrl: string | null;
+  /** The YouTube page of the trailer; null when none is set. */
+  trailerUrl: string | null;
+  /** Put this in an iframe `src` to play the trailer inside the app. */
+  trailerEmbedUrl: string | null;
   createdAt: Date;
 }
 
@@ -81,6 +95,13 @@ export class CreateMovieDto {
 
   @Matches(DATE_ONLY, { message: DATE_MESSAGE })
   releaseDate: string;
+
+  /** A YouTube link (any common form). Stored as `https://www.youtube.com/watch?v=<id>`. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  trailerUrl?: string;
 }
 
 /** Every field is optional; at least one must be sent. */
@@ -128,6 +149,13 @@ export class UpdateMovieDto {
   @IsOptional()
   @Matches(DATE_ONLY, { message: DATE_MESSAGE })
   releaseDate?: string;
+
+  /** A YouTube link, or `null` to remove the trailer. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  trailerUrl?: string | null;
 }
 
 export class ListMoviesQueryDto extends PaginationQueryDto {
@@ -159,4 +187,40 @@ export class ListPlatformMoviesQueryDto extends ListMoviesQueryDto {
   )
   @IsBoolean()
   includeDeleted?: boolean;
+}
+
+export class RequestImageUploadDto {
+  @IsIn(IMAGE_KINDS)
+  kind: ImageKind;
+
+  /** `image/jpeg`, `image/png` or `image/webp`. */
+  @IsIn(Object.keys(IMAGE_TYPES))
+  contentType: string;
+
+  /** The file's exact size in bytes, at most 5 MB. The upload URL accepts only that size. */
+  @IsInt()
+  @Min(1)
+  @Max(MAX_IMAGE_BYTES)
+  sizeBytes: number;
+}
+
+export class ConfirmImageDto {
+  /** The `key` from the upload step, after the file was uploaded. */
+  @Transform(trim)
+  @IsString()
+  @MinLength(1)
+  @MaxLength(300)
+  key: string;
+}
+
+/** Where and how to upload one picture. Use it within `expiresInSeconds`. */
+export class ImageUploadDto {
+  uploadUrl: string;
+  method: 'PUT';
+  /** Send exactly these headers with the PUT. */
+  headers: Record<string, string>;
+  /** Give this back to confirm the upload. */
+  key: string;
+  expiresInSeconds: number;
+  maxBytes: number;
 }

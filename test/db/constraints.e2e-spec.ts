@@ -126,6 +126,7 @@ describe('database constraints', () => {
         discountBps: 1000,
         pricePaid: 1000,
         taxAmount: 0,
+        durationDays: 30,
         membershipCommissionBps: 1000,
       };
       const t0 = new Date('2030-01-01T00:00:00Z');

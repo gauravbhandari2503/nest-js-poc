@@ -21,6 +21,14 @@ export class PublicMovieDto {
   genres: string[];
   /** `YYYY-MM-DD`. */
   releaseDate: string;
+  /** Tall poster for cards and lists; null if none was uploaded. */
+  posterUrl: string | null;
+  /** Wide picture for the top of the movie page; null if none. */
+  bannerUrl: string | null;
+  /** The trailer's YouTube page; null if none. */
+  trailerUrl: string | null;
+  /** Put this in an iframe `src` to play the trailer inside the app. */
+  trailerEmbedUrl: string | null;
 }
 
 export class PublicSeatPriceDto {
@@ -42,6 +50,7 @@ export class PublicShowSummaryDto {
     language: string;
     certification: string;
     durationMinutes: number;
+    posterUrl: string | null;
   };
   prices: PublicSeatPriceDto[];
   /** The cheapest seat, in paise: "from ₹150". */

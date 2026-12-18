@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import type { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DomainError } from '../../../../common/errors/domain-error.js';
 import { RazorpayGateway } from '../razorpay-gateway.js';
@@ -10,6 +11,7 @@ const WEBHOOK_SECRET = 'unit-webhook-secret';
 const gateway = (over: Record<string, string | undefined> = {}) =>
   new RazorpayGateway(
     new ConfigService({
+      PAYMENT_PROVIDER: 'razorpay',
       RAZORPAY_KEY_ID: KEY_ID,
       RAZORPAY_KEY_SECRET: KEY_SECRET,
       RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
@@ -307,6 +309,84 @@ describe('RazorpayGateway', () => {
           idempotencyKey: 'k',
         }),
       ).rejects.toThrow('Razorpay answered 500');
+    });
+  });
+
+  describe('the startup key check', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const logged = (g: RazorpayGateway) => {
+      const log = {
+        error: vi
+          .spyOn((g as never as { logger: Logger }).logger, 'error')
+          .mockImplementation(() => undefined),
+        warn: vi
+          .spyOn((g as never as { logger: Logger }).logger, 'warn')
+          .mockImplementation(() => undefined),
+        log: vi
+          .spyOn((g as never as { logger: Logger }).logger, 'log')
+          .mockImplementation(() => undefined),
+      };
+      return log;
+    };
+
+    it('says clearly that the keys were refused, and does not stop the app', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response('{}', { status: 401 })),
+      );
+      const g = gateway();
+      const log = logged(g);
+      await expect(g.checkKeys()).resolves.toBeUndefined();
+      expect(log.error).toHaveBeenCalledWith(
+        expect.stringContaining('REJECTED'),
+      );
+      expect(log.error).toHaveBeenCalledWith(expect.stringContaining(KEY_ID));
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain(KEY_SECRET);
+    });
+
+    it('is quiet about problems that are not the keys, and confirms good keys', async () => {
+      const g = gateway();
+      const log = logged(g);
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValue(new Response('{"items":[]}', { status: 200 })),
+      );
+      await g.checkKeys();
+      expect(log.log).toHaveBeenCalledWith(expect.stringContaining('accepted'));
+      expect(log.error).not.toHaveBeenCalled();
+
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+      await expect(g.checkKeys()).resolves.toBeUndefined();
+      expect(log.warn).toHaveBeenCalledWith(
+        expect.stringContaining('Could not reach Razorpay'),
+      );
+      expect(log.error).not.toHaveBeenCalled();
+    });
+
+    it('starts in the background, and only when Razorpay is the configured provider', () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+      gateway({ PAYMENT_PROVIDER: 'mock' }).onApplicationBootstrap();
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(gateway().onApplicationBootstrap()).toBeUndefined(); // returns at once, does not wait
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns when Razorpay is selected but no keys are set, without calling Razorpay', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      const g = gateway({ RAZORPAY_KEY_ID: undefined });
+      const log = logged(g);
+      await g.checkKeys();
+      expect(log.error).toHaveBeenCalledWith(
+        expect.stringContaining('are not set'),
+      );
+
+      expect(fetchMock).not.toHaveBeenCalled();
     });
   });
 

@@ -42,6 +42,7 @@ export class ClientPaymentQueries {
         id: p.id,
         kind: p.kind,
         bookingId: p.bookingId,
+        customerMembershipId: p.customerMembershipId,
         amount: p.amount,
         currency: p.currency,
         status: p.status,

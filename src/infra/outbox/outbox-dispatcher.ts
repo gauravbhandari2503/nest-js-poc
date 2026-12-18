@@ -44,16 +44,22 @@ export class OutboxDispatcher implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(OutboxDispatcher.name);
   private timer?: NodeJS.Timeout;
   private running = false;
+  private onlyTypes: readonly string[] | undefined;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: OutboxHandlerRegistry,
-    /**
-     * Claim only these event types. Unused in production (the worker handles everything); the
-     * tests share one outbox table and use it to touch nobody else's rows.
-     */
-    private readonly onlyTypes?: readonly string[],
   ) {}
+
+  /**
+   * Claim only these event types. Unused in production (the worker handles everything); the
+   * tests share one outbox table and use it to touch nobody else's rows. A method, not a
+   * constructor argument, so Nest has nothing extra to inject.
+   */
+  limitToTypes(types: readonly string[]): this {
+    this.onlyTypes = types;
+    return this;
+  }
 
   onModuleInit() {
     this.timer = setInterval(() => void this.tick(), POLL_INTERVAL_MS);

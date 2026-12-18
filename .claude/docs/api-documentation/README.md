@@ -6,20 +6,24 @@ Everything the frontend needs to call the backend as it exists **today**. Genera
 | --- | --- |
 | [01-auth.md](01-auth.md) | Register, login, refresh, logout, password flows, `me` |
 | [02-platform-companies.md](02-platform-companies.md) | Super admin: onboard and manage companies |
-| [03-platform-catalog.md](03-platform-catalog.md) | Super admin: cities and movies (write) |
+| [03-platform-catalog.md](03-platform-catalog.md) | Super admin: cities and movies (write), posters, banners and YouTube trailers |
 | [04-platform-audit.md](04-platform-audit.md) | Super admin: audit log viewer |
 | [05-admin-company-and-staff.md](05-admin-company-and-staff.md) | Company staff: policy, staff, invitations, roles |
 | [06-admin-venues.md](06-admin-venues.md) | Company staff: theaters, screens, seat layouts, seat categories |
 | [07-admin-catalog.md](07-admin-catalog.md) | Company staff: read-only cities and movies |
 | [08-admin-shows.md](08-admin-shows.md) | Company staff: shows and prices; super admin: tax rates |
 | [09-memberships.md](09-memberships.md) | Super admin: membership plans and opt-out requests; owner: opt in, price, on/off, request opt-out |
+| [17-platform-money.md](17-platform-money.md) | Super admin: company balances, payouts, corrections, the ledger, the platform sales report and the dashboard |
+| [18-admin-reports-and-payouts.md](18-admin-reports-and-payouts.md) | Owner: the company's sales report; what it is owed and has been paid |
 | [10-public-browse.md](10-public-browse.md) | Customer app, no login: cities, theaters, movies, a day's shows, show details |
 | [11-booking.md](11-booking.md) | Customer: seat map, hold seats, my bookings, give up an unpaid booking |
 | [12-payment-and-tickets.md](12-payment-and-tickets.md) | Customer: how paying works, payment history, ticket with signed QR, invoice |
 | [13-admin-bookings-and-gate.md](13-admin-bookings-and-gate.md) | Staff: bookings list, scan a ticket at the gate; super admin: bookings with commission |
 | [14-refunds.md](14-refunds.md) | Customer: ask for a refund; staff: review queue, approve with amount, reject; what happens when a show is cancelled |
+| [15-food.md](15-food.md) | Food menu (staff), the menu at a show and ordering with a booking (customer) |
+| [16-membership-purchase.md](16-membership-purchase.md) | Customer: what a company sells, buy a membership, my memberships, the discount at checkout |
 
-Not built yet (no endpoints): food ordering, buying a membership and the membership discount at checkout, ticket PDF/PNG download, ledger/settlements/sales reports, support tickets. Booking totals already carry `foodSubtotal` and `discountAmount` fields (always 0 until then).
+Not built yet (no endpoints): ticket PDF/PNG download, support tickets, workers.
 
 ---
 
@@ -61,7 +65,7 @@ A `SUPER_ADMIN` can call any `/v1/admin/*` route by adding `X-Company-Id: <compa
 
 ### Permissions
 
-`GET /v1/auth/me` returns `permissions: string[]`. Hide menus/buttons from that list. The super admin holds all; customers none. Codes in use: `company.manage`, `theater.read|manage`, `screen.read|manage`, `staff.read|manage`, `show.read|manage|cancel`, `membership.manage`, `booking.read`, `ticket.verify`, `refund.review`. (Others exist for later modules: `food.*`, `support.handle`, `worker.manage`, `report.read`, `platform_request.create`.)
+`GET /v1/auth/me` returns `permissions: string[]`. Hide menus/buttons from that list. The super admin holds all; customers none. Codes in use: `food.read|manage`, `company.manage`, `theater.read|manage`, `screen.read|manage`, `staff.read|manage`, `show.read|manage|cancel`, `membership.manage`, `booking.read`, `ticket.verify`, `refund.review`, `report.read`. (Others exist for later modules: `support.handle`, `worker.manage`, `platform_request.create`.)
 
 System roles: `COMPANY_OWNER` (everything) and `MAINTENANCE_STAFF` (read-only on theaters/screens/shows/food/bookings plus ticket verify and refund review; no support yet). Companies can also have custom roles.
 
@@ -124,9 +128,14 @@ For `VALIDATION_FAILED`, `errors` is a list of `{ field, message }` (nested fiel
 | `THEATER_EXISTS` | 409 | Same theater name in that city for this company |
 | `SCREEN_EXISTS` | 409 | Theater already has a screen with that name |
 | `SEAT_CATEGORY_EXISTS` | 409 | Company already has that category name |
+| `FOOD_ITEM_EXISTS` | 409 | A menu item with that name already exists in that scope (company-wide, or the same theater), ignoring case |
+| `SETTLEMENT_EXCEEDS_BALANCE` | 422 | A payout is more than the company is owed. `errors.balance` |
+| `SETTLEMENT_EXISTS` | 409 | That bank reference was already recorded |
+| `STORAGE_UNAVAILABLE` | 503 | File storage (posters and banners) is down or not set up; try again later |
 | `INVALID_STATE_TRANSITION` | 409 | Action not allowed in current state (details in `message`) |
 | `TAX_RATE_EXISTS` | 409 | A tax rate for that type and moment already exists |
 | `MEMBERSHIP_PLAN_EXISTS` | 409 | Plan name already used |
+| `MEMBERSHIP_ALREADY_ACTIVE` | 409 | The customer already has an active membership with that company |
 | `SHOW_OVERLAP` | 409 | Another live show on that screen overlaps (cleaning time included) |
 | `SHOW_NOT_BOOKABLE` | 409 | Show started, cancelled, or a chosen seat has no price |
 | `SEAT_UNAVAILABLE` | 409 | A seat was just taken. `errors.seatIds` lists which; nothing was held |
@@ -191,6 +200,8 @@ Global default: 100 requests/min. `/v1/auth/*` is stricter: **10/min** for regis
 | GET/PATCH | `/v1/platform/cities/:id` | super admin | — |
 | POST/GET | `/v1/platform/movies` | super admin | — |
 | GET/PATCH/DELETE | `/v1/platform/movies/:id` | super admin | — |
+| POST | `/v1/platform/movies/:id/images/uploads` | super admin | — (step 1: upload address) |
+| PUT/DELETE | `/v1/platform/movies/:id/images/:kind` | super admin | — (`poster` or `banner`) |
 | GET | `/v1/platform/audit-logs` | super admin | — |
 | PATCH | `/v1/admin/company` | staff | `company.manage` |
 | GET | `/v1/admin/staff` | staff | `staff.read` |
@@ -235,3 +246,17 @@ Global default: 100 requests/min. `/v1/auth/*` is stricter: **10/min** for regis
 | POST | `/v1/admin/refund-requests/:id/approval`, `/rejection` | staff | `refund.review` |
 | GET | `/v1/platform/bookings`, `/:id` | super admin | — (commission shown) |
 | POST | `/v1/webhooks/payments/:provider` | the gateway | signature |
+| GET | `/v1/admin/food-items`, `/:id` | staff | `food.read` |
+| POST/PATCH/DELETE | `/v1/admin/food-items[/:id]` | staff (owner) | `food.manage` |
+| GET | `/v1/public/shows/:id/food` | public | — |
+| GET | `/v1/public/companies/:companyId/membership-offers` | public | — |
+| POST | `/v1/client/memberships` (`Idempotency-Key`) | customer | — |
+| GET | `/v1/client/memberships`, `/:id`, `/:id/invoice` | customer | — |
+| GET | `/v1/admin/reports/sales` | staff | `report.read` |
+| GET | `/v1/admin/payouts`, `/payouts/balance` | staff | `report.read` |
+| GET | `/v1/platform/companies/:id/balance` | super admin | — |
+| GET/POST | `/v1/platform/settlements` (`Idempotency-Key` on POST) | super admin | — |
+| POST | `/v1/platform/ledger-adjustments` (`Idempotency-Key`) | super admin | — |
+| GET | `/v1/platform/ledger-entries` | super admin | — |
+| GET | `/v1/platform/reports/sales` | super admin | — |
+| GET | `/v1/platform/dashboard` | super admin | — |

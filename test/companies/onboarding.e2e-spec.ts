@@ -122,7 +122,7 @@ describe('company onboarding (HTTP)', () => {
       salesCommissionBps: 1000,
       membershipCommissionBps: 550,
     });
-    expect(company.slug).toMatch(/^starlight-cinemas-[0-9a-f]{8}$/);
+    expect(company.slug).toMatch(/^starlight-cinemas-[0-9a-f]{12}$/);
     expect(owner).toMatchObject({
       email: payload.owner.email,
       status: 'INVITED',

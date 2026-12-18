@@ -7,12 +7,14 @@ import {
 } from '../../../common/utils/upcoming-shows/upcoming-shows-lookup.js';
 import type { Prisma } from '../../../generated/prisma/client.js';
 import { PrismaService } from '../../../infra/prisma/prisma.service.js';
+import { ObjectStorage } from '../../../infra/storage/object-storage.js';
 import { type AuditActor, AuditService } from '../../audit/index.js';
 import {
   fromDateOnly,
   normalizeGenres,
   toDateOnly,
 } from '../domain/movie-fields.js';
+import { parseYoutubeUrl } from '../domain/movie-media.js';
 import { toPlatformMovieDto } from '../dto/catalog.mapper.js';
 import type {
   CreateMovieDto,
@@ -28,6 +30,7 @@ const FIELDS = [
   'certification',
   'genres',
   'releaseDate',
+  'trailerUrl',
 ] as const;
 
 @Injectable()
@@ -35,15 +38,19 @@ export class MovieService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly storage: ObjectStorage,
     @Inject(UPCOMING_SHOWS_LOOKUP)
     private readonly shows: UpcomingShowsLookup,
   ) {}
+
+  private readonly urlOf = (key: string) => this.storage.publicUrl(key);
 
   async create(
     actor: AuditActor,
     dto: CreateMovieDto,
     ip?: string,
   ): Promise<PlatformMovieDto> {
+    const trailerUrl = dto.trailerUrl ? trailerOrThrow(dto.trailerUrl) : null;
     return this.prisma.$transaction(async (tx) => {
       const movie = await tx.movie.create({
         data: {
@@ -54,6 +61,7 @@ export class MovieService {
           certification: dto.certification,
           genres: normalizeGenres(dto.genres),
           releaseDate: fromDateOnly(dto.releaseDate),
+          trailerUrl,
         },
       });
       await this.audit.record(tx, {
@@ -65,7 +73,7 @@ export class MovieService {
         after: snapshot(movie),
         ip,
       });
-      return toPlatformMovieDto(movie);
+      return toPlatformMovieDto(movie, this.urlOf);
     });
   }
 
@@ -113,6 +121,12 @@ export class MovieService {
       if (dto.releaseDate !== undefined) {
         data.releaseDate = fromDateOnly(dto.releaseDate);
       }
+      if (dto.trailerUrl !== undefined) {
+        // An empty string or null removes the trailer.
+        data.trailerUrl = dto.trailerUrl
+          ? trailerOrThrow(dto.trailerUrl)
+          : null;
+      }
 
       const before = snapshot(current);
       const next = snapshot({
@@ -122,7 +136,7 @@ export class MovieService {
       const changed = FIELDS.filter(
         (f) => JSON.stringify(before[f]) !== JSON.stringify(next[f]),
       );
-      if (changed.length === 0) return toPlatformMovieDto(current);
+      if (changed.length === 0) return toPlatformMovieDto(current, this.urlOf);
 
       const movie = await tx.movie.update({ where: { id }, data });
       await this.audit.record(tx, {
@@ -135,7 +149,7 @@ export class MovieService {
         after: pick(next, changed),
         ip,
       });
-      return toPlatformMovieDto(movie);
+      return toPlatformMovieDto(movie, this.urlOf);
     });
   }
 
@@ -173,7 +187,10 @@ export class MovieService {
   }
 }
 
-type Fields = Record<(typeof FIELDS)[number], string | number | string[]>;
+type Fields = Record<
+  (typeof FIELDS)[number],
+  string | number | string[] | null
+>;
 
 function snapshot(movie: {
   title: string;
@@ -183,6 +200,7 @@ function snapshot(movie: {
   certification: string;
   genres: string[];
   releaseDate: Date;
+  trailerUrl: string | null;
 }): Fields {
   return {
     title: movie.title,
@@ -192,8 +210,30 @@ function snapshot(movie: {
     certification: movie.certification,
     genres: movie.genres,
     releaseDate: toDateOnly(movie.releaseDate),
+    trailerUrl: movie.trailerUrl,
   };
 }
 
 const pick = (fields: Fields, keys: readonly (keyof Fields)[]) =>
   Object.fromEntries(keys.map((k) => [k, fields[k]])) as Prisma.InputJsonObject;
+
+/** The canonical YouTube address, or a field error on `trailerUrl`. */
+function trailerOrThrow(input: string): string {
+  const trailer = parseYoutubeUrl(input);
+  if (!trailer) {
+    throw new DomainError(
+      ErrorCode.ValidationFailed,
+      'Request validation failed',
+      {
+        errors: [
+          {
+            field: 'trailerUrl',
+            message:
+              'must be a YouTube video link, like https://www.youtube.com/watch?v=dQw4w9WgXcQ or https://youtu.be/dQw4w9WgXcQ',
+          },
+        ],
+      },
+    );
+  }
+  return trailer.watchUrl;
+}

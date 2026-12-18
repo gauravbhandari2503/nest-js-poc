@@ -20,6 +20,12 @@ export class TicketDto {
     screenName: string;
     startsAt: Date;
     seats: string[];
+    /** Food ordered with the booking, for the theater to bring. */
+    food: {
+      name: string;
+      quantity: number;
+      slot: 'PRE_INTERVAL' | 'POST_INTERVAL';
+    }[];
   };
 }
 
@@ -35,6 +41,13 @@ export class InvoiceDto {
     category: string;
     unitPrice: number;
     discountAmount: number;
+    taxAmount: number;
+  }[];
+  foodLines: {
+    name: string;
+    quantity: number;
+    slot: 'PRE_INTERVAL' | 'POST_INTERVAL';
+    unitPrice: number;
     taxAmount: number;
   }[];
   seatsSubtotal: number;
@@ -71,5 +84,10 @@ export class VerifiedTicketDto {
     screenName: string;
     startsAt: Date;
     seats: string[];
+    food: {
+      name: string;
+      quantity: number;
+      slot: 'PRE_INTERVAL' | 'POST_INTERVAL';
+    }[];
   };
 }

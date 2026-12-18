@@ -7,7 +7,7 @@
 3. When checkout succeeds, the client sends what the gateway returned to `POST /v1/client/payments/:paymentId/verification` (below).
 4. The client then polls `GET /v1/client/bookings/:id` every couple of seconds until `status` is `CONFIRMED` (show the ticket) or `EXPIRED` (the payment failed or the 10 minutes ran out). Confirmation normally lands within a few seconds of paying.
 
-A payment that arrives **after** the hold ran out is still honoured if the seats are free: the booking turns `CONFIRMED`. If somebody else took a seat meanwhile, the booking is **not** confirmed; the customer is emailed and the full amount is refunded (the refund itself is processed once refunds are built, so for now it is recorded as owed).
+A payment that arrives **after** the hold ran out is still honoured if the seats are free: the booking turns `CONFIRMED`. If somebody else took a seat meanwhile, the booking is **not** confirmed; the customer is emailed and the full amount is refunded automatically (back to the original payment method; it can take a few days to reach the bank).
 
 ### Razorpay checkout (frontend)
 
@@ -50,7 +50,7 @@ While `PAYMENT_PROVIDER=mock`:
 ## Payments · `GET /v1/client/payments`
 Newest first, keyset pagination.
 ```ts
-interface Payment { id: string; kind: 'BOOKING' | 'MEMBERSHIP'; bookingId: string | null; amount: number; currency: string;
+interface Payment { id: string; kind: 'BOOKING' | 'MEMBERSHIP'; bookingId: string | null; customerMembershipId: string | null; amount: number; currency: string;
                     status: 'INITIATED' | 'SUCCEEDED' | 'FAILED'; createdAt: string }
 ```
 
@@ -62,7 +62,7 @@ interface Ticket {
   status: 'ISSUED' | 'USED' | 'VOID';
   qrPayload: string;                 // put this exact text in the QR code. It is signed: never edit it
   usedAt: string | null;
-  booking: { reference; movieTitle; theaterName; screenName; startsAt; seats: string[] };
+  booking: { reference; movieTitle; theaterName; screenName; startsAt; seats: string[]; food: { name; quantity; slot }[] };
 }
 ```
 Draw the QR from `qrPayload` on the client. `status: 'USED'` means it was scanned at the gate.
@@ -75,6 +75,7 @@ interface Invoice {
   company: { name }; customer: { fullName; email };
   show: { movieTitle; theaterName; startsAt };
   lines: { label; category; unitPrice; discountAmount; taxAmount }[];
+  foodLines: { name; quantity; slot; unitPrice; taxAmount }[];
   seatsSubtotal; discountAmount; foodSubtotal; taxAmount; totalAmount   // paise
 }
 ```

@@ -1,4 +1,5 @@
 import type { Prisma } from '../../../generated/prisma/client.js';
+import { movieMedia } from '../../catalog/index.js';
 import type {
   PublicMovieDto,
   PublicSeatPriceDto,
@@ -59,6 +60,9 @@ export const PUBLIC_SHOW_INCLUDE = {
       certification: true,
       genres: true,
       releaseDate: true,
+      posterKey: true,
+      bannerKey: true,
+      trailerUrl: true,
     },
   },
   prices: {
@@ -72,7 +76,13 @@ export type PublicShowRow = Prisma.ShowGetPayload<{
 
 type MovieRow = PublicShowRow['movie'];
 
-export const toPublicMovieDto = (movie: MovieRow): PublicMovieDto => ({
+/** Turns a stored picture key into the address customers load it from. */
+export type PublicUrl = (key: string) => string;
+
+export const toPublicMovieDto = (
+  movie: MovieRow,
+  publicUrl: PublicUrl,
+): PublicMovieDto => ({
   id: movie.id,
   title: movie.title,
   description: movie.description,
@@ -81,6 +91,7 @@ export const toPublicMovieDto = (movie: MovieRow): PublicMovieDto => ({
   certification: movie.certification,
   genres: movie.genres,
   releaseDate: movie.releaseDate.toISOString().slice(0, 10),
+  ...movieMedia(movie, publicUrl),
 });
 
 const pricesOf = (show: PublicShowRow): PublicSeatPriceDto[] =>
@@ -101,6 +112,7 @@ const cheapest = (prices: PublicSeatPriceDto[]): number | null =>
 
 export const toPublicShowSummary = (
   show: PublicShowRow,
+  publicUrl: PublicUrl,
 ): PublicShowSummaryDto => {
   const prices = pricesOf(show);
   return {
@@ -114,6 +126,7 @@ export const toPublicShowSummary = (
       language: show.movie.language,
       certification: show.movie.certification,
       durationMinutes: show.movie.durationMinutes,
+      posterUrl: show.movie.posterKey ? publicUrl(show.movie.posterKey) : null,
     },
     prices,
     fromPrice: cheapest(prices),
@@ -123,6 +136,7 @@ export const toPublicShowSummary = (
 export const toPublicShowDto = (
   show: PublicShowRow,
   now: Date,
+  publicUrl: PublicUrl,
 ): PublicShowDto => {
   const prices = pricesOf(show);
   const { theater } = show.screen;
@@ -134,7 +148,7 @@ export const toPublicShowDto = (
     endsAt: show.endsAt,
     intervalOffsetMinutes: show.intervalOffsetMinutes,
     intervalDurationMinutes: show.intervalDurationMinutes,
-    movie: toPublicMovieDto(show.movie),
+    movie: toPublicMovieDto(show.movie, publicUrl),
     theater: {
       id: theater.id,
       name: theater.name,

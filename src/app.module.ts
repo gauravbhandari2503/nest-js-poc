@@ -14,12 +14,16 @@ import { TenantContextGuard } from './common/tenancy/tenant-context.guard.js';
 import { CatalogModule } from './modules/catalog/index.js';
 import { BookingModule } from './modules/booking/index.js';
 import { CompaniesModule } from './modules/companies/index.js';
+import { FoodModule } from './modules/food/index.js';
 import { IdentityModule } from './modules/identity/index.js';
+import { LedgerModule } from './modules/ledger/index.js';
+import { MediaModule } from './modules/media/index.js';
 import { MembershipsModule } from './modules/memberships/index.js';
 import { PaymentsModule } from './modules/payments/index.js';
 import { PricingModule } from './modules/pricing/index.js';
 import { ShowsModule } from './modules/shows/index.js';
 import { VenuesModule } from './modules/venues/index.js';
+import { ReportsModule } from './modules/reports/index.js';
 import { RefundsModule } from './modules/refunds/index.js';
 import { RbacModule } from './modules/rbac/index.js';
 import type { Env } from './config/env.validation.js';
@@ -74,10 +78,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     VenuesModule,
     PricingModule,
     ShowsModule,
+    FoodModule,
     MembershipsModule,
     PaymentsModule,
     BookingModule,
     RefundsModule,
+    LedgerModule,
+    ReportsModule,
+    MediaModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
